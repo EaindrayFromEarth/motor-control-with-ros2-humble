@@ -1,0 +1,42 @@
+[0.009s] Invoking command in '/home/ros25/ros2/test2_ws/build/single_motor_control': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --build /home/ros25/ros2/test2_ws/build/single_motor_control -- -j16 -l16
+[0.053s] [35m[1mConsolidate compiler generated dependencies of target single_motor_hardware[0m
+[0.070s] [ 50%] [32mBuilding CXX object CMakeFiles/single_motor_hardware.dir/hardware/src/single_motor_system.cpp.o[0m
+[2.821s] [100%] [32m[1mLinking CXX shared library libsingle_motor_hardware.so[0m
+[2.975s] [100%] Built target single_motor_hardware
+[2.987s] Invoked command in '/home/ros25/ros2/test2_ws/build/single_motor_control' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --build /home/ros25/ros2/test2_ws/build/single_motor_control -- -j16 -l16
+[2.998s] Invoking command in '/home/ros25/ros2/test2_ws/build/single_motor_control': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --install /home/ros25/ros2/test2_ws/build/single_motor_control
+[3.007s] -- Install configuration: ""
+[3.007s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/single_motor_control.xml
+[3.007s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/include/single_motor_control
+[3.007s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/include/single_motor_control/single_motor_control
+[3.007s] -- Installing: /home/ros25/ros2/test2_ws/install/single_motor_control/include/single_motor_control/single_motor_control/stm32_comms.hpp
+[3.007s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/include/single_motor_control/single_motor_control/single_motor_system.hpp
+[3.007s] -- Installing: /home/ros25/ros2/test2_ws/install/single_motor_control/lib/libsingle_motor_hardware.so
+[3.008s] -- Set runtime path of "/home/ros25/ros2/test2_ws/install/single_motor_control/lib/libsingle_motor_hardware.so" to ""
+[3.009s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/config
+[3.009s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/config/motor_controllers.yaml
+[3.009s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/launch
+[3.009s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/launch/motor_control.launch.py
+[3.009s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/config
+[3.009s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/config/motor_controllers.yaml
+[3.009s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/launch
+[3.009s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/launch/motor_control.launch.py
+[3.009s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/urdf
+[3.009s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/urdf/motor.urdf.xacro
+[3.010s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/ament_index/resource_index/package_run_dependencies/single_motor_control
+[3.010s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/ament_index/resource_index/parent_prefix_path/single_motor_control
+[3.010s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/environment/ament_prefix_path.sh
+[3.010s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/environment/ament_prefix_path.dsv
+[3.010s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/environment/path.sh
+[3.010s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/environment/path.dsv
+[3.010s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/local_setup.bash
+[3.010s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/local_setup.sh
+[3.010s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/local_setup.zsh
+[3.010s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/local_setup.dsv
+[3.010s] -- Installing: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/package.dsv
+[3.010s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/ament_index/resource_index/packages/single_motor_control
+[3.010s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/ament_index/resource_index/hardware_interface__pluginlib__plugin/single_motor_control
+[3.010s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/cmake/single_motor_controlConfig.cmake
+[3.011s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/cmake/single_motor_controlConfig-version.cmake
+[3.011s] -- Up-to-date: /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/package.xml
+[3.012s] Invoked command in '/home/ros25/ros2/test2_ws/build/single_motor_control' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --install /home/ros25/ros2/test2_ws/build/single_motor_control
