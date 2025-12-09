@@ -1,10 +1,14 @@
 #ifndef DIFFDRIVE_STM32_ARDUINO_COMMS_HPP
 #define DIFFDRIVE_STM32_ARDUINO_COMMS_HPP
 
+#include <string>
+#include <algorithm>
+#include <cstdint>
 #include <libserial/SerialPort.h>
 #include <sstream>
 #include <iostream>
 #include <stdexcept>
+
 
 LibSerial::BaudRate convert_baud_rate(int baud_rate)
 {
@@ -34,11 +38,15 @@ public:
   void connect(const std::string &serial_device, int32_t baud_rate, int32_t timeout_ms)
   {
     timeout_ms_ = timeout_ms;
+    std::cerr << "[INFO] ArduinoComms::connect() trying device '"
+              << serial_device << "' at " << baud_rate << " baud\n";
+  
     try {
       serial_conn_.Open(serial_device);
       serial_conn_.SetBaudRate(convert_baud_rate(baud_rate));
     } catch (const std::exception &e) {
-      std::cerr << "[ERROR] Failed to connect to serial device: " << e.what() << std::endl;
+      std::cerr << "[ERROR] Failed to connect to serial device '"
+                << serial_device << "': " << e.what() << std::endl;
       throw;
     }
   }
@@ -68,9 +76,9 @@ public:
         return "";
       }
 
-      serial_conn_.FlushIOBuffers(); // Just in case
+      //serial_conn_.FlushIOBuffers(); // JIC
       serial_conn_.Write(msg_to_send);
-      serial_conn_.ReadLine(response, '\n', timeout_ms_);
+      serial_conn_.ReadLine(response, '\r', timeout_ms_);
 
       if (print_output)
       {
@@ -91,26 +99,20 @@ public:
 
   std::string read_msg()
   {
-    std::string response = "";
-    try
-    {
+    std::string response;
+    try {
       if (!serial_conn_.IsOpen()) {
         std::cerr << "[ERROR] Serial connection not open for reading.\n";
         return "";
       }
-
-      serial_conn_.FlushIOBuffers();
       serial_conn_.ReadLine(response, '\n', timeout_ms_);
     }
-    catch (const LibSerial::ReadTimeout&)
-    {
+    catch (const LibSerial::ReadTimeout&) {
       std::cerr << "[WARN] Timeout while reading line.\n";
     }
-    catch (const std::exception &e)
-    {
+    catch (const std::exception &e) {
       std::cerr << "[ERROR] Exception in read_msg(): " << e.what() << std::endl;
     }
-
     return response;
   }
 
@@ -185,67 +187,140 @@ public:
   //       left_enc_ticks = 0;
   //     }
   //   }
-void read_encoder_values(int &pos_ticks, int &vel_ticks)
-{
-  std::string response = read_msg();
-
-  // Default values
-  pos_ticks = 0;
-  vel_ticks = 0;
-
-  if (response.empty()) {
-    return;
-  }
-
-  try {
-    // Format 1: "RAW_ENC: 30198, DELTA: 758"
-    if (response.find("RAW_ENC:") != std::string::npos) {
-      size_t raw_enc_pos = response.find("RAW_ENC:");
-      size_t delta_pos = response.find("DELTA:");
-
-      if (raw_enc_pos == std::string::npos || delta_pos == std::string::npos) {
-        return;  // Skip invalid lines silently
-      }
-
-      std::string enc_str = response.substr(raw_enc_pos + 8, delta_pos - (raw_enc_pos + 8));
-      std::string delta_str = response.substr(delta_pos + 6);
-
-      pos_ticks = std::stoi(enc_str);
-      vel_ticks = std::stoi(delta_str);
-    }
-
-    // Format 2: "123.45,0.00"
-    else if (std::count(response.begin(), response.end(), ',') == 1) {
-      std::stringstream ss(response);
-      std::string pos_str, vel_str;
-      std::getline(ss, pos_str, ',');
-      std::getline(ss, vel_str, ',');
-
-      float pos = std::stof(pos_str);
-      float vel = std::stof(vel_str);
-
-      pos_ticks = static_cast<int>(pos * 1000);  // Optional scaling
-      vel_ticks = static_cast<int>(vel * 1000);
-    }
-
-    // All other formats (e.g. "TEST: FORWARD 30%") — silently ignore
-  } catch (...) {
-    // Swallow all parsing errors silently
-  }
-}
-
-  void set_motor_values(float val_1, float val_2)
+  // Returns position and velocity "ticks" from one of two formats, ignores bad lines
+  void read_encoder_values(int &pos_ticks, int &vel_ticks)
   {
-    std::stringstream ss;
-    ss << val_1 << " " << val_2 << "\r\n";
-    send_msg(ss.str());
+    std::string response = read_msg();
+    pos_ticks = 0; vel_ticks = 0;
+    if (response.empty()) return;
+
+    try {
+      // Format 1: "RAW_ENC: 30198, DELTA: 758"
+      if (response.find("RAW_ENC:") != std::string::npos) {
+        size_t raw_enc_pos = response.find("RAW_ENC:");
+        size_t delta_pos   = response.find("DELTA:");
+        if (raw_enc_pos == std::string::npos || delta_pos == std::string::npos) return;
+        std::string enc_str   = response.substr(raw_enc_pos + 8, delta_pos - (raw_enc_pos + 8));
+        std::string delta_str = response.substr(delta_pos + 6);
+        pos_ticks = std::stoi(enc_str);
+        vel_ticks = std::stoi(delta_str);
+      }
+      // Format 2: "123.45,0.00"
+      else if (std::count(response.begin(), response.end(), ',') == 1) {
+        std::stringstream ss(response);
+        std::string pos_str, vel_str;
+        std::getline(ss, pos_str, ',');
+        std::getline(ss, vel_str, ',');
+        float pos = std::stof(pos_str);
+        float vel = std::stof(vel_str);
+        pos_ticks = static_cast<int>(pos * 1000);
+        vel_ticks = static_cast<int>(vel * 1000);
+      }
+    } catch (...) {
+    }
   }
 
+  static bool parse_M1M2_line(const std::string& line, long& m1_pos, double& m1_vel,
+                                                      long& m2_pos, double& m2_vel)
+  {
+    auto find_after = [&](const std::string& tag) -> size_t {
+      auto p = line.find(tag);
+      if (p == std::string::npos) return p;
+      p += tag.size();
+      while (p < line.size() && line[p] == ' ') ++p;
+      return p;
+    };
+  
+    size_t p1 = find_after("M1:");
+    size_t p2 = find_after("M2:");
+    if (p1 == std::string::npos || p2 == std::string::npos) return false;
+  
+    // Extract "<pos>/<vel>" after M1:
+    {
+      std::istringstream is(line.substr(p1));
+      char slash = 0, plus = 0;
+      if (!(is >> m1_pos)) return false;
+      if (!(is >> slash) || slash != '/') return false;
+      // velocity may include leading '+' and decimal
+      if (is.peek() == '+') { is >> plus; }
+      if (!(is >> m1_vel)) return false;
+    }
+    // Extract "<pos>/<vel>" after M2:
+    {
+      std::istringstream is(line.substr(p2));
+      char slash = 0, plus = 0;
+      if (!(is >> m2_pos)) return false;
+      if (!(is >> slash) || slash != '/') return false;
+      if (is.peek() == '+') { is >> plus; }
+      if (!(is >> m2_vel)) return false;
+    }
+    return true;
+  }
+  
+  bool read_dual_encoders(int &lt, int &rt)
+  {
+    std::string line = read_msg();
+    lt = 0; rt = 0;
+    if (line.empty()) return false;
+
+    // Trim leading/trailing whitespace/CRLF
+    if (auto first = line.find_first_not_of(" \t\r\n"); first != std::string::npos)
+      line.erase(0, first);
+    while (!line.empty() && (line.back() == '\r' || line.back() == '\n'))
+      line.pop_back();
+
+    // 1) "ENC <lt> <rt>"
+    if (line.rfind("ENC", 0) == 0) {
+      std::istringstream is(line.substr(3));
+      if (is >> lt >> rt) return true;
+      return false;
+    }
+
+    // 2) "<lt> <rt>"
+    {
+      std::istringstream is(line);
+      if (is >> lt >> rt) return true;
+    }
+
+    // 3) "M1: <pos1>/<+vel1> | M2: <pos2>/<+vel2>"
+    long   m1_pos = 0, m2_pos = 0;
+    double m1_vel = 0.0, m2_vel = 0.0;
+    if (parse_M1M2_line(line, m1_pos, m1_vel, m2_pos, m2_vel)) {
+      lt = static_cast<int>(m1_pos);
+      rt = static_cast<int>(m2_pos);
+      return true;
+    }
+
+    return false;
+  }
+
+  void set_motor_values(float l, float r)
+  {
+    std::ostringstream ss;
+    ss << "m " << l << " " << r << "\r\n";
+    write_line(ss.str());
+  }
+
+  // Write-only helper (no blocking ReadLine)
+  void write_line(const std::string &line)
+  {
+    try {
+      if (!serial_conn_.IsOpen()) {
+        std::cerr << "[ERROR] Serial connection not open for writing.\n";
+        return;
+      }
+      serial_conn_.Write(line);
+    } catch (const std::exception &e) {
+      std::cerr << "[ERROR] write_line(): " << e.what() << std::endl;
+    }
+  }
+
+  // Non-blocking PID setter 
   void set_pid_values(int k_p, int k_d, int k_i, int k_o)
   {
-    std::stringstream ss;
-    ss << "u " << k_p << ":" << k_d << ":" << k_i << ":" << k_o << "\r\n";
-    send_msg(ss.str());
+    std::ostringstream ss;
+    ss << "u " << k_p << ":" << k_d << ":" << k_i << ":" << k_o << "\n";
+    write_line(ss.str());
   }
 
 private:

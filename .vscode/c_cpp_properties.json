@@ -2,14 +2,16 @@
   "configurations": [
     {
       "browse": {
-        "databaseFilename": "${default}",
+        "databaseFilename": "${workspaceFolder}/.vscode/browse.vc.db",
         "limitSymbolsToIncludedHeaders": false
       },
       "includePath": [
+        "/home/ros25/ros2/test2_ws/install/single_motor_control/include/**",
         "/opt/ros/humble/include/**",
+        "/home/ros25/ros2/test2_ws/single_motor_control/include/**",
         "/usr/include/**"
       ],
-      "name": "ROS",
+      "name": "ros2",
       "intelliSenseMode": "gcc-x64",
       "compilerPath": "/usr/bin/gcc",
       "cStandard": "gnu11",

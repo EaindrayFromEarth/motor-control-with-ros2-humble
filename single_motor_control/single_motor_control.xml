@@ -1,9 +1,5 @@
 <library path="libsingle_motor_hardware">
-  <class name="single_motor_control/SingleMotorHardware"
-         type="single_motor_control::SingleMotorHardware"
-         base_class_type="hardware_interface::SystemInterface">
-    <description>
-      Hardware interface for a single DC motor over USB/serial.
-    </description>
-  </class>
+  <class name="single_motor_control/DiffBotHardware"
+         type="single_motor_control::DiffBotHardware"
+         base_class_type="hardware_interface::SystemInterface"/>
 </library>

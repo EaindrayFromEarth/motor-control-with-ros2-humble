@@ -15,7 +15,6 @@ hardware_interface::CallbackReturn SingleMotorHardware::on_init(
     return CallbackReturn::ERROR;
   }
 
-  // Read parameters
   device_    = info_.hardware_parameters.at("device");
   baud_rate_ = std::stoi(info_.hardware_parameters.at("baud_rate"));
   joint_name_ = info_.joints[0].name;
@@ -47,7 +46,6 @@ hardware_interface::CallbackReturn SingleMotorHardware::on_configure(
 hardware_interface::CallbackReturn SingleMotorHardware::on_activate(
   const rclcpp_lifecycle::State & /*previous_state*/)
 {
-  // Optionally reset state
   return CallbackReturn::SUCCESS;
 }
 
@@ -84,7 +82,6 @@ hardware_interface::return_type SingleMotorHardware::read(
   int32_t ticks = 0;
   comms_.read_encoder_values(ticks, ticks);  // assuming single-channel usage
 
-  // Convert ticks to radians
   const double counts_per_rev = 2688.0;
   double delta_rad = ticks * (2.0 * M_PI / counts_per_rev);
 
@@ -107,7 +104,7 @@ hardware_interface::return_type SingleMotorHardware::write(
   return hardware_interface::return_type::OK;
 }
 
-}  // namespace single_motor_control
+}  
 
 PLUGINLIB_EXPORT_CLASS(
   single_motor_control::SingleMotorHardware,

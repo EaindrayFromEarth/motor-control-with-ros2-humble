@@ -6,7 +6,7 @@
 
 #include "hardware_interface/system_interface.hpp"
 #include "hardware_interface/hardware_info.hpp"
-#include "hardware_interface/types/hardware_interface_type_values.hpp"  // for HW_IF_POSITION, HW_IF_VELOCITY
+#include "hardware_interface/types/hardware_interface_type_values.hpp"  
 #include "hardware_interface/types/hardware_interface_return_values.hpp"
 #include "rclcpp_lifecycle/node_interfaces/lifecycle_node_interface.hpp"
 
