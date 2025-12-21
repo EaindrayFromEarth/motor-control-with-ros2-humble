@@ -1,0 +1,1 @@
+/home/ros25/ros2/test2_ws/install/single_motor_control/lib/libsingle_motor_hardware.so
