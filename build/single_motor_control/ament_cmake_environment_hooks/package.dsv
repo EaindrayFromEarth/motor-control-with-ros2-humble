@@ -1,4 +1,0 @@
-source;share/single_motor_control/local_setup.bash
-source;share/single_motor_control/local_setup.dsv
-source;share/single_motor_control/local_setup.sh
-source;share/single_motor_control/local_setup.zsh

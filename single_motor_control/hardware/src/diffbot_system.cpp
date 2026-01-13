@@ -13,9 +13,22 @@ hardware_interface::CallbackReturn DiffBotHardware::on_init(const hardware_inter
   device_      = info_.hardware_parameters.at("device");
   baud_        = std::stoi(info_.hardware_parameters.at("baud_rate"));
   timeout_ms_  = std::stoi(info_.hardware_parameters.at("timeout_ms"));
-  cpr_         = std::stoi(info_.hardware_parameters.at("enc_counts_per_rev"));
-  left_.setup (info_.hardware_parameters.at("left_wheel_name"),  cpr_);
-  right_.setup(info_.hardware_parameters.at("right_wheel_name"), cpr_);
+  double cpr_default = 2464.0;  // fallback
+  
+  auto it_def = info_.hardware_parameters.find("enc_counts_per_rev");
+  if (it_def != info_.hardware_parameters.end()) {
+    cpr_default = std::stod(it_def->second);
+  }
+  
+  auto itL = info_.hardware_parameters.find("left_enc_counts_per_rev");
+  auto itR = info_.hardware_parameters.find("right_enc_counts_per_rev");
+  
+  left_cpr_  = (itL != info_.hardware_parameters.end()) ? std::stod(itL->second) : cpr_default;
+  right_cpr_ = (itR != info_.hardware_parameters.end()) ? std::stod(itR->second) : cpr_default;
+  
+  left_.setup (info_.hardware_parameters.at("left_wheel_name"),  left_cpr_);
+  right_.setup(info_.hardware_parameters.at("right_wheel_name"), right_cpr_);
+   
   return CallbackReturn::SUCCESS;
 }
 
@@ -24,8 +37,15 @@ hardware_interface::CallbackReturn DiffBotHardware::on_configure(const rclcpp_li
   return CallbackReturn::SUCCESS;
 }
 
-hardware_interface::CallbackReturn DiffBotHardware::on_activate(const rclcpp_lifecycle::State&) {
-  comms_.write_line("E\r\n");   
+hardware_interface::CallbackReturn DiffBotHardware::on_activate(const rclcpp_lifecycle::State&)
+{
+  comms_.write_line("m 0 0\r\n");
+  comms_.write_line("z\r\n");
+
+  // reset timing state so first read doesn't spike
+  have_last_ok_ = false;
+  last_ok_time_ = rclcpp::Time(0,0,RCL_ROS_TIME);
+
   return CallbackReturn::SUCCESS;
 }
 
@@ -56,23 +76,46 @@ single_motor_control::DiffBotHardware::export_command_interfaces()
 
 
 hardware_interface::return_type
-single_motor_control::DiffBotHardware::read(
-    const rclcpp::Time & time, const rclcpp::Duration & period)
+DiffBotHardware::read(const rclcpp::Time & time,
+                      const rclcpp::Duration & /*period*/)
 {
-  comms_.write_line("E\n");  
+  comms_.write_line("e\r\n");
+
   int lt = 0, rt = 0;
   if (!comms_.read_dual_encoders(lt, rt)) {
-    return hardware_interface::return_type::OK;  // keep last pos/vel
+    // no new sample -> keep state, DO NOT compute new velocity
+    return hardware_interface::return_type::OK;
   }
 
-  const double dt = period.seconds();
-  const double prev_lp = left_.pos, prev_rp = right_.pos;
+  // Convert ticks -> radians
+  const double lcpr = (left_cpr_  > 1e-9) ? left_cpr_  : 1.0;
+  const double rcpr = (right_cpr_ > 1e-9) ? right_cpr_ : 1.0;
+  
+  const double new_left_pos  = static_cast<double>(lt) * (2.0 * M_PI / lcpr);
+  const double new_right_pos = static_cast<double>(rt) * (2.0 * M_PI / rcpr);
+  
+  if (!have_last_ok_) {
+    have_last_ok_  = true;
+    last_ok_time_  = time;
+    left_.pos      = new_left_pos;
+    right_.pos     = new_right_pos;
+    left_.vel      = 0.0;
+    right_.vel     = 0.0;
+    return hardware_interface::return_type::OK;
+  }
 
-  left_.enc  = lt;  right_.enc = rt;          // absolute counts, as agreed with firmware
-  left_.pos  = left_.calc_angle();            // ticks -> radians
-  right_.pos = right_.calc_angle();
-  left_.vel  = (left_.pos  - prev_lp) / dt;
-  right_.vel = (right_.pos - prev_rp) / dt;
+  const double dt = (time - last_ok_time_).seconds();
+  if (dt <= 0.0) {
+    return hardware_interface::return_type::OK;
+  }
+
+  left_.vel  = (new_left_pos  - left_.pos)  / dt;
+  right_.vel = (new_right_pos - right_.pos) / dt;
+
+  left_.pos  = new_left_pos;
+  right_.pos = new_right_pos;
+
+  last_ok_time_ = time;
 
   return hardware_interface::return_type::OK;
 }

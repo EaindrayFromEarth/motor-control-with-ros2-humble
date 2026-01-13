@@ -24,8 +24,11 @@ struct Wheel {
   double pos{0.0};
   double vel{0.0};
   double rads_per_count{0.0};
-  void setup(const std::string &n, int cpr) {
-    name = n; rads_per_count = (2.0*M_PI)/static_cast<double>(cpr);
+
+  void setup(const std::string &n, double cpr) {
+    name = n;
+    if (cpr <= 1e-9) cpr = 1.0;                 // avoid divide-by-zero
+    rads_per_count = (2.0 * M_PI) / cpr;
   }
   double calc_angle() const { return enc * rads_per_count; }
 };
@@ -51,7 +54,11 @@ private:
   std::string device_;
   int baud_{115200};
   int timeout_ms_{50};
-  int cpr_{2688};
+  double cpr_{2688.0};
+  double left_cpr_{0.0};
+  double right_cpr_{0.0};
+  rclcpp::Time last_ok_time_{0, 0, RCL_ROS_TIME};
+  bool have_last_ok_{false};
 
   Wheel left_, right_;
 };
