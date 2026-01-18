@@ -121,8 +121,21 @@ DiffBotHardware::read(const rclcpp::Time & time,
 }
 
 hardware_interface::return_type DiffBotHardware::write(const rclcpp::Time &, const rclcpp::Duration &) {
-  // Send "<left_vel> <right_vel>\r\n" in rad/s 
-  comms_.set_motor_values(static_cast<float>(left_.cmd), static_cast<float>(right_.cmd));
+
+  static int counter = 0;
+  if (++counter % 25 == 0) {   // 50 Hz / 25 = 2 Hz
+    RCLCPP_INFO(
+      rclcpp::get_logger("DiffBotHardware"),
+      "CMD left=%.3f right=%.3f",
+      left_.cmd, right_.cmd
+    );
+  }
+
+  comms_.set_motor_values(
+    static_cast<float>(left_.cmd),
+    static_cast<float>(right_.cmd)
+  );
+
   return hardware_interface::return_type::OK;
 }
 
