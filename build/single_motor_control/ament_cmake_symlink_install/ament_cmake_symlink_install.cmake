@@ -311,55 +311,55 @@ message(STATUS "Execute custom install script")
 # begin of custom install code
 
 # install(FILES "single_motor_control.xml" "DESTINATION" "share/single_motor_control/")
-ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/single_motor_control" FILES "single_motor_control.xml" "DESTINATION" "share/single_motor_control/")
+ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/src/single_motor_control" FILES "single_motor_control.xml" "DESTINATION" "share/single_motor_control/")
 
 # install(DIRECTORY "hardware/include/" "DESTINATION" "include/single_motor_control")
-ament_cmake_symlink_install_directory("/home/ros25/ros2/test2_ws/single_motor_control" DIRECTORY "hardware/include/" "DESTINATION" "include/single_motor_control")
+ament_cmake_symlink_install_directory("/home/ros25/ros2/test2_ws/src/single_motor_control" DIRECTORY "hardware/include/" "DESTINATION" "include/single_motor_control")
 
 # install(DIRECTORY "bringup/launch" "bringup/config" "description/urdf" "description/rviz" "DESTINATION" "share/single_motor_control")
-ament_cmake_symlink_install_directory("/home/ros25/ros2/test2_ws/single_motor_control" DIRECTORY "bringup/launch" "bringup/config" "description/urdf" "description/rviz" "DESTINATION" "share/single_motor_control")
+ament_cmake_symlink_install_directory("/home/ros25/ros2/test2_ws/src/single_motor_control" DIRECTORY "bringup/launch" "bringup/config" "description/urdf" "description/rviz" "DESTINATION" "share/single_motor_control")
 
 # install(FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_index/share/ament_index/resource_index/package_run_dependencies/single_motor_control" "DESTINATION" "share/ament_index/resource_index/package_run_dependencies")
-ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_index/share/ament_index/resource_index/package_run_dependencies/single_motor_control" "DESTINATION" "share/ament_index/resource_index/package_run_dependencies")
+ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/src/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_index/share/ament_index/resource_index/package_run_dependencies/single_motor_control" "DESTINATION" "share/ament_index/resource_index/package_run_dependencies")
 
 # install(FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_index/share/ament_index/resource_index/parent_prefix_path/single_motor_control" "DESTINATION" "share/ament_index/resource_index/parent_prefix_path")
-ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_index/share/ament_index/resource_index/parent_prefix_path/single_motor_control" "DESTINATION" "share/ament_index/resource_index/parent_prefix_path")
+ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/src/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_index/share/ament_index/resource_index/parent_prefix_path/single_motor_control" "DESTINATION" "share/ament_index/resource_index/parent_prefix_path")
 
 # install(FILES "/opt/ros/humble/share/ament_cmake_core/cmake/environment_hooks/environment/ament_prefix_path.sh" "DESTINATION" "share/single_motor_control/environment")
-ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/single_motor_control" FILES "/opt/ros/humble/share/ament_cmake_core/cmake/environment_hooks/environment/ament_prefix_path.sh" "DESTINATION" "share/single_motor_control/environment")
+ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/src/single_motor_control" FILES "/opt/ros/humble/share/ament_cmake_core/cmake/environment_hooks/environment/ament_prefix_path.sh" "DESTINATION" "share/single_motor_control/environment")
 
 # install(FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/ament_prefix_path.dsv" "DESTINATION" "share/single_motor_control/environment")
-ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/ament_prefix_path.dsv" "DESTINATION" "share/single_motor_control/environment")
+ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/src/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/ament_prefix_path.dsv" "DESTINATION" "share/single_motor_control/environment")
 
 # install(FILES "/opt/ros/humble/share/ament_cmake_core/cmake/environment_hooks/environment/path.sh" "DESTINATION" "share/single_motor_control/environment")
-ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/single_motor_control" FILES "/opt/ros/humble/share/ament_cmake_core/cmake/environment_hooks/environment/path.sh" "DESTINATION" "share/single_motor_control/environment")
+ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/src/single_motor_control" FILES "/opt/ros/humble/share/ament_cmake_core/cmake/environment_hooks/environment/path.sh" "DESTINATION" "share/single_motor_control/environment")
 
 # install(FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/path.dsv" "DESTINATION" "share/single_motor_control/environment")
-ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/path.dsv" "DESTINATION" "share/single_motor_control/environment")
+ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/src/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/path.dsv" "DESTINATION" "share/single_motor_control/environment")
 
 # install(FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/local_setup.bash" "DESTINATION" "share/single_motor_control")
-ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/local_setup.bash" "DESTINATION" "share/single_motor_control")
+ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/src/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/local_setup.bash" "DESTINATION" "share/single_motor_control")
 
 # install(FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/local_setup.sh" "DESTINATION" "share/single_motor_control")
-ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/local_setup.sh" "DESTINATION" "share/single_motor_control")
+ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/src/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/local_setup.sh" "DESTINATION" "share/single_motor_control")
 
 # install(FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/local_setup.zsh" "DESTINATION" "share/single_motor_control")
-ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/local_setup.zsh" "DESTINATION" "share/single_motor_control")
+ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/src/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/local_setup.zsh" "DESTINATION" "share/single_motor_control")
 
 # install(FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/local_setup.dsv" "DESTINATION" "share/single_motor_control")
-ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/local_setup.dsv" "DESTINATION" "share/single_motor_control")
+ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/src/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/local_setup.dsv" "DESTINATION" "share/single_motor_control")
 
 # install(FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/package.dsv" "DESTINATION" "share/single_motor_control")
-ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/package.dsv" "DESTINATION" "share/single_motor_control")
+ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/src/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/package.dsv" "DESTINATION" "share/single_motor_control")
 
 # install(FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_index/share/ament_index/resource_index/packages/single_motor_control" "DESTINATION" "share/ament_index/resource_index/packages")
-ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_index/share/ament_index/resource_index/packages/single_motor_control" "DESTINATION" "share/ament_index/resource_index/packages")
+ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/src/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_index/share/ament_index/resource_index/packages/single_motor_control" "DESTINATION" "share/ament_index/resource_index/packages")
 
 # install(FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_index/share/ament_index/resource_index/hardware_interface__pluginlib__plugin/single_motor_control" "DESTINATION" "share/ament_index/resource_index/hardware_interface__pluginlib__plugin")
-ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_index/share/ament_index/resource_index/hardware_interface__pluginlib__plugin/single_motor_control" "DESTINATION" "share/ament_index/resource_index/hardware_interface__pluginlib__plugin")
+ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/src/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_index/share/ament_index/resource_index/hardware_interface__pluginlib__plugin/single_motor_control" "DESTINATION" "share/ament_index/resource_index/hardware_interface__pluginlib__plugin")
 
 # install(FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_core/single_motor_controlConfig.cmake" "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_core/single_motor_controlConfig-version.cmake" "DESTINATION" "share/single_motor_control/cmake")
-ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_core/single_motor_controlConfig.cmake" "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_core/single_motor_controlConfig-version.cmake" "DESTINATION" "share/single_motor_control/cmake")
+ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/src/single_motor_control" FILES "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_core/single_motor_controlConfig.cmake" "/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_core/single_motor_controlConfig-version.cmake" "DESTINATION" "share/single_motor_control/cmake")
 
-# install(FILES "/home/ros25/ros2/test2_ws/single_motor_control/package.xml" "DESTINATION" "share/single_motor_control")
-ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/single_motor_control" FILES "/home/ros25/ros2/test2_ws/single_motor_control/package.xml" "DESTINATION" "share/single_motor_control")
+# install(FILES "/home/ros25/ros2/test2_ws/src/single_motor_control/package.xml" "DESTINATION" "share/single_motor_control")
+ament_cmake_symlink_install_files("/home/ros25/ros2/test2_ws/src/single_motor_control" FILES "/home/ros25/ros2/test2_ws/src/single_motor_control/package.xml" "DESTINATION" "share/single_motor_control")

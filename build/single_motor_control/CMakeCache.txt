@@ -450,7 +450,7 @@ single_motor_control_BINARY_DIR:STATIC=/home/ros25/ros2/test2_ws/build/single_mo
 single_motor_control_IS_TOP_LEVEL:STATIC=ON
 
 //Value Computed by CMake
-single_motor_control_SOURCE_DIR:STATIC=/home/ros25/ros2/test2_ws/single_motor_control
+single_motor_control_SOURCE_DIR:STATIC=/home/ros25/ros2/test2_ws/src/single_motor_control
 
 //The directory containing a CMake configuration file for spdlog.
 spdlog_DIR:PATH=/usr/lib/x86_64-linux-gnu/cmake/spdlog
@@ -552,7 +552,7 @@ CMAKE_HAVE_LIBC_PTHREAD:INTERNAL=1
 CMAKE_HAVE_PTHREAD_H:INTERNAL=1
 //Source directory with the top level CMakeLists.txt file for this
 // project
-CMAKE_HOME_DIRECTORY:INTERNAL=/home/ros25/ros2/test2_ws/single_motor_control
+CMAKE_HOME_DIRECTORY:INTERNAL=/home/ros25/ros2/test2_ws/src/single_motor_control
 //Install .so files without execute permission.
 CMAKE_INSTALL_SO_NO_EXE:INTERNAL=1
 //ADVANCED property for variable: CMAKE_LINKER

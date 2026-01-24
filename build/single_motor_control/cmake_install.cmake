@@ -1,4 +1,4 @@
-# Install script for directory: /home/ros25/ros2/test2_ws/single_motor_control
+# Install script for directory: /home/ros25/ros2/test2_ws/src/single_motor_control
 
 # Set the install prefix
 if(NOT DEFINED CMAKE_INSTALL_PREFIX)

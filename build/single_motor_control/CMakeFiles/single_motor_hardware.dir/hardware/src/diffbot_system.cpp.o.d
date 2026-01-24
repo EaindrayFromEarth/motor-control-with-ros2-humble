@@ -1,7 +1,7 @@
 CMakeFiles/single_motor_hardware.dir/hardware/src/diffbot_system.cpp.o: \
- /home/ros25/ros2/test2_ws/single_motor_control/hardware/src/diffbot_system.cpp \
+ /home/ros25/ros2/test2_ws/src/single_motor_control/hardware/src/diffbot_system.cpp \
  /usr/include/stdc-predef.h \
- /home/ros25/ros2/test2_ws/single_motor_control/hardware/include/single_motor_control/diffbot_system.hpp \
+ /home/ros25/ros2/test2_ws/src/single_motor_control/hardware/include/single_motor_control/diffbot_system.hpp \
  /usr/include/c++/11/string \
  /usr/include/x86_64-linux-gnu/c++/11/bits/c++config.h \
  /usr/include/x86_64-linux-gnu/c++/11/bits/os_defines.h \
@@ -352,7 +352,7 @@ CMakeFiles/single_motor_hardware.dir/hardware/src/diffbot_system.cpp.o: \
  /opt/ros/humble/include/rclcpp_lifecycle/rclcpp_lifecycle/state.hpp \
  /opt/ros/humble/include/rclcpp_lifecycle/rclcpp_lifecycle/visibility_control.h \
  /opt/ros/humble/include/hardware_interface/types/hardware_interface_type_values.hpp \
- /home/ros25/ros2/test2_ws/single_motor_control/hardware/include/single_motor_control/stm32_comms.hpp \
+ /home/ros25/ros2/test2_ws/src/single_motor_control/hardware/include/single_motor_control/stm32_comms.hpp \
  /usr/include/libserial/SerialPort.h \
  /usr/include/libserial/SerialPortConstants.h /usr/include/termios.h \
  /usr/include/x86_64-linux-gnu/bits/termios.h \

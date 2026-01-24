@@ -30,3 +30,34 @@ python3 ~/ros2/test2_ws/drive_by_odom.py --m 1.0 --v 0.10 --tol 0.002 \
   --cmd /diffbot_base_controller/cmd_vel_unstamped \
   --odom /diffbot_base_controller/odom
 ```
+```bash
+lsof /dev/serial/by-id/usb-STMicroelectronics_STM32_Virtual_ComPort_3866345A3433-if00
+```
+```bash
+screen /dev/serial/by-id/usb-STMicroelectronics_STM32_Virtual_ComPort_3866345A3433-if00 115200
+```
+
+```bash
+ros2 launch single_motor_control diffbot.launch.py   device:=/dev/serial/by-id/usb-STMicroelectronics_STM32_Virtual_ComPort_3866345A3433-if00   baud_rate:=115200
+```
+
+```bash
+ros2 topic pub /diffbot_base_controller/cmd_vel_unstamped geometry_msgs/msg/Twist "{linear: {x: 0.0}, angular: {z: 0.5}}" --rate 20
+```
+
+```bash
+ros2 topic pu-r 20 /diffbot_base_controller/cmd_vel_unstamped geometry_msgs/msg/Twist "{linear: {x: 0.10, y: 0.0, z: 0.0}, angular: {x: 0.0, y: 0.0, z: 0.0}}"
+```
+
+```bash
+ros2 topic echo /diffbot_base_controller/odom --field pose.pose.position
+```
+
+```bash
+ros2 topic echo diffbot_base_controller/odom --field pose.pose.orientation
+```
+
+```bash
+ros2 topic echo /joint_states --
+field velocity
+```

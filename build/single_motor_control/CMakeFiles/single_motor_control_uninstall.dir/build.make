@@ -53,7 +53,7 @@ RM = /usr/bin/cmake -E rm -f
 EQUALS = =
 
 # The top-level source directory on which CMake was run.
-CMAKE_SOURCE_DIR = /home/ros25/ros2/test2_ws/single_motor_control
+CMAKE_SOURCE_DIR = /home/ros25/ros2/test2_ws/src/single_motor_control
 
 # The top-level build directory on which CMake was run.
 CMAKE_BINARY_DIR = /home/ros25/ros2/test2_ws/build/single_motor_control
@@ -82,6 +82,6 @@ CMakeFiles/single_motor_control_uninstall.dir/clean:
 .PHONY : CMakeFiles/single_motor_control_uninstall.dir/clean
 
 CMakeFiles/single_motor_control_uninstall.dir/depend:
-	cd /home/ros25/ros2/test2_ws/build/single_motor_control && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /home/ros25/ros2/test2_ws/single_motor_control /home/ros25/ros2/test2_ws/single_motor_control /home/ros25/ros2/test2_ws/build/single_motor_control /home/ros25/ros2/test2_ws/build/single_motor_control /home/ros25/ros2/test2_ws/build/single_motor_control/CMakeFiles/single_motor_control_uninstall.dir/DependInfo.cmake --color=$(COLOR)
+	cd /home/ros25/ros2/test2_ws/build/single_motor_control && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /home/ros25/ros2/test2_ws/src/single_motor_control /home/ros25/ros2/test2_ws/src/single_motor_control /home/ros25/ros2/test2_ws/build/single_motor_control /home/ros25/ros2/test2_ws/build/single_motor_control /home/ros25/ros2/test2_ws/build/single_motor_control/CMakeFiles/single_motor_control_uninstall.dir/DependInfo.cmake --color=$(COLOR)
 .PHONY : CMakeFiles/single_motor_control_uninstall.dir/depend
 
