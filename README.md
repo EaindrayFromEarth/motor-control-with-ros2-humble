@@ -1,3 +1,9 @@
+```bash
+cd ~/ros2/test2_ws
+colcon build --symlink-install
+source install/setup.bash
+ros2 launch single_motor_control robot_with_lidar.launch.py
+```
 
 ```bash
 cd ~/ros2/test2_ws

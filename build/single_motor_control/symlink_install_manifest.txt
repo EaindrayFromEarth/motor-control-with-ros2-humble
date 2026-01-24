@@ -6,10 +6,13 @@
 /home/ros25/ros2/test2_ws/install/single_motor_control/include/single_motor_control/single_motor_control/wheel.hpp
 /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/launch/diffbot.launch.py
 /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/launch/motor_control.launch.py
+/home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/launch/robot_with_lidar.launch.py
+/home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/launch/x3_view.launch.py
 /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/config/diffbot_controllers.yaml
 /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/config/motor_controllers.yaml
 /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/urdf/diffbot.urdf.xacro
 /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/urdf/motor.urdf.xacro
+/home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/rviz/ydlidar_fixed_qos.rviz
 /home/ros25/ros2/test2_ws/install/single_motor_control/share/ament_index/resource_index/package_run_dependencies/single_motor_control
 /home/ros25/ros2/test2_ws/install/single_motor_control/share/ament_index/resource_index/parent_prefix_path/single_motor_control
 /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/environment/ament_prefix_path.sh
