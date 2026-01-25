@@ -5,7 +5,7 @@ set(single_motor_control_BUILD_DEPENDS "rclcpp" "rclcpp_lifecycle" "hardware_int
 set(single_motor_control_BUILDTOOL_DEPENDS "ament_cmake")
 set(single_motor_control_BUILD_EXPORT_DEPENDS "rclcpp" "rclcpp_lifecycle" "hardware_interface" "pluginlib" "controller_interface")
 set(single_motor_control_BUILDTOOL_EXPORT_DEPENDS )
-set(single_motor_control_EXEC_DEPENDS "diff_drive_controller" "joint_state_broadcaster" "velocity_controllers" "ros2controlcli" "controller_manager" "rviz2" "rclcpp" "rclcpp_lifecycle" "hardware_interface" "pluginlib" "controller_interface")
+set(single_motor_control_EXEC_DEPENDS "diff_drive_controller" "joint_state_broadcaster" "velocity_controllers" "ros2controlcli" "controller_manager" "rviz2" "nav_msgs" "rclcpp" "rclcpp_lifecycle" "hardware_interface" "pluginlib" "controller_interface")
 set(single_motor_control_TEST_DEPENDS )
 set(single_motor_control_GROUP_DEPENDS )
 set(single_motor_control_MEMBER_OF_GROUPS )

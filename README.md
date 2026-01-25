@@ -6,6 +6,19 @@ ros2 launch single_motor_control robot_with_lidar.launch.py
 ```
 
 ```bash
+ros2 launch slam_toolbox online_async_launch.py slam_params_file:=/home/ros25/ros2/test2_ws/src/single_motor_control/bringup/config/slam_params.yaml
+
+```
+
+```bash
+source /opt/ros/humble/setup.bash
+
+ros2 run laser_filters scan_to_scan_filter_chain --ros-args \
+  --params-file ~/ros2/test2_ws/src/single_motor_control/bringup/config/scan_filter.yaml \
+  -r scan:=/scan -r scan_filtered:=/scan_filtered
+```
+
+```bash
 cd ~/ros2/test2_ws
 colcon build --symlink-install
 source install/setup.bash

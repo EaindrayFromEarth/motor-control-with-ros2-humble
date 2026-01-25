@@ -10,6 +10,8 @@
 /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/launch/x3_view.launch.py
 /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/config/diffbot_controllers.yaml
 /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/config/motor_controllers.yaml
+/home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/config/scan_filter.yaml
+/home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/config/slam_params.yaml
 /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/urdf/diffbot.urdf.xacro
 /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/urdf/motor.urdf.xacro
 /home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/rviz/ydlidar_fixed_qos.rviz
