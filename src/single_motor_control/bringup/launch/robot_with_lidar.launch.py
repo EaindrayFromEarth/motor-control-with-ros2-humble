@@ -40,7 +40,6 @@ def generate_launch_description():
         launch_arguments={"device": device, "baud_rate": baud_rate}.items(),
     )
 
-    # --- LiDAR driver (LifecycleNode) ---
     driver_node = LifecycleNode(
         package="ydlidar_ros2_driver",
         executable="ydlidar_ros2_driver_node",
@@ -63,6 +62,22 @@ def generate_launch_description():
         output="screen",
     )
 
+    scan_filter = Node(
+        package='laser_filters',
+        executable='scan_to_scan_filter_chain',
+        name='scan_to_scan_filter_chain',
+        output='screen',
+        parameters=[PathJoinSubstitution([
+            FindPackageShare('single_motor_control'),
+            'bringup', 'config', 'scan_filter.yaml'
+        ])],
+        remappings=[
+            ('scan', '/scan'),
+            ('scan_filtered', '/scan_filtered'),
+        ]
+    )
+
+
     return LaunchDescription([
         declare_device,
         declare_baud,
@@ -70,4 +85,5 @@ def generate_launch_description():
         diffbot_launch,
         driver_node,
         rviz2_node,
+        scan_filter
     ])
