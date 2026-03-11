@@ -36,7 +36,7 @@ def generate_launch_description():
         parameters=[robot_description, controllers_yaml],
         output="screen",
         remappings=[
-            ("/diffbot_base_controller/odom", "/odom"),
+            ("/diffbot_base_controller/odom", "/wheel/odom"),
             ("/diffbot_base_controller/cmd_vel_unstamped", "/cmd_vel"),
             # optional 
             ("/diffbot_base_controller/cmd_vel_out", "/cmd_vel_out"),

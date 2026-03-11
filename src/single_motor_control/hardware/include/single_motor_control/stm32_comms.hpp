@@ -33,6 +33,13 @@ LibSerial::BaudRate convert_baud_rate(int baud_rate)
 class ArduinoComms
 {
 public:
+  struct StateSample {
+    int left_ticks{0};
+    int right_ticks{0};
+    double gyro_z{0.0};
+    double yaw{0.0};
+  };
+
   ArduinoComms() = default;
 
   void connect(const std::string &serial_device, int32_t baud_rate, int32_t timeout_ms)
@@ -256,39 +263,71 @@ public:
     }
     return true;
   }
-  
-  bool read_dual_encoders(int &lt, int &rt)
+
+  bool read_state_sample(StateSample &sample)
   {
     std::string line = read_msg();
-    lt = 0; rt = 0;
     if (line.empty()) return false;
 
-    // Trim leading/trailing whitespace/CRLF
-    if (auto first = line.find_first_not_of(" \t\r\n"); first != std::string::npos)
+    // Trim leading whitespace
+    if (auto first = line.find_first_not_of(" \t\r\n"); first != std::string::npos) {
       line.erase(0, first);
-    while (!line.empty() && (line.back() == '\r' || line.back() == '\n'))
-      line.pop_back();
+    }
 
-    // 1) "ENC <lt> <rt>"
-    if (line.rfind("ENC", 0) == 0) {
-      std::istringstream is(line.substr(3));
-      if (is >> lt >> rt) return true;
+    // Trim trailing CR/LF
+    while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) {
+      line.pop_back();
+    }
+
+    // Expected format:
+    // ENC <left_ticks> <right_ticks> <gyro_z_rad_s> <yaw_rad>
+    if (line.rfind("ENC", 0) != 0) {
       return false;
     }
 
-    // 2) "<lt> <rt>"
-    {
-      std::istringstream is(line);
-      if (is >> lt >> rt) return true;
+    std::istringstream is(line.substr(3));
+    if (is >> sample.left_ticks >> sample.right_ticks >> sample.gyro_z >> sample.yaw) {
+      return true;
     }
 
-    // 3) "M1: <pos1>/<+vel1> | M2: <pos2>/<+vel2>"
-    long   m1_pos = 0, m2_pos = 0;
-    double m1_vel = 0.0, m2_vel = 0.0;
-    if (parse_M1M2_line(line, m1_pos, m1_vel, m2_pos, m2_vel)) {
-      lt = static_cast<int>(m1_pos);
-      rt = static_cast<int>(m2_pos);
-      return true;
+    return false;
+  }
+  
+  bool read_dual_encoders(int &lt, int &rt)
+  {
+    lt = 0;
+    rt = 0;
+
+    for (int tries = 0; tries < 5; ++tries) {
+      std::string line = read_msg();
+      if (line.empty()) {
+        continue;
+      }
+
+      if (auto first = line.find_first_not_of(" \t\r\n"); first != std::string::npos)
+        line.erase(0, first);
+      while (!line.empty() && (line.back() == '\r' || line.back() == '\n'))
+        line.pop_back();
+
+      if (line.rfind("ENC", 0) == 0) {
+        std::istringstream is(line.substr(3));
+        if (is >> lt >> rt) return true;
+      }
+
+      {
+        std::istringstream is(line);
+        if (is >> lt >> rt) return true;
+      }
+
+      long m1_pos = 0, m2_pos = 0;
+      double m1_vel = 0.0, m2_vel = 0.0;
+      if (parse_M1M2_line(line, m1_pos, m1_vel, m2_pos, m2_vel)) {
+        lt = static_cast<int>(m1_pos);
+        rt = static_cast<int>(m2_pos);
+        return true;
+      }
+
+      // ignore unrelated line and keep reading
     }
 
     return false;

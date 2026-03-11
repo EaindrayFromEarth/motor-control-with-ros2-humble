@@ -2,11 +2,15 @@
 #define SINGLE_MOTOR_CONTROL__DIFFBOT_SYSTEM_HPP_
 
 #include <string>
+#include <thread>
 #include <vector>
 #include <cmath> 
 #include "hardware_interface/system_interface.hpp"
 #include "hardware_interface/hardware_info.hpp"
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
+#include "rclcpp/rclcpp.hpp"
+#include "sensor_msgs/msg/imu.hpp"
+#include "rclcpp/executors/single_threaded_executor.hpp"
 #include "rclcpp_lifecycle/node_interfaces/lifecycle_node_interface.hpp"
 
 #include "single_motor_control/stm32_comms.hpp"
@@ -59,6 +63,14 @@ private:
   double right_cpr_{0.0};
   rclcpp::Time last_ok_time_{0, 0, RCL_ROS_TIME};
   bool have_last_ok_{false};
+
+  rclcpp::Node::SharedPtr imu_node_;
+  rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr imu_pub_;
+  std::shared_ptr<rclcpp::executors::SingleThreadedExecutor> exec_;
+  std::thread exec_thread_;
+
+  double imu_gz_{0.0};
+  double imu_yaw_{0.0};
 
   Wheel left_, right_;
 };

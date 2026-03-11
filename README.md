@@ -1,3 +1,23 @@
+terminal 2
+```bash
+cd ~/ros2/test2_ws
+source install/setup.bash
+
+export NAV2_PARAMS=/home/ros25/ros2/test2_ws/src/single_motor_control/bringup/config/nav2_params.yaml
+export MAP_YAML=/home/ros25/ros2/test2_ws/src/single_motor_control/maps/my_room.yaml
+
+ros2 launch nav2_bringup localization_launch.py \
+  map:=$MAP_YAML \
+  use_sim_time:=false \
+  params_file:=$NAV2_PARAMS
+```
+terminal 3
+```bash
+cd ~/ros2/test2_ws
+source install/setup.bash
+ros2 launch nav2_bringup rviz_launch.py
+```
+
 ```bash
 cd ~/ros2/test2_ws
 colcon build --symlink-install

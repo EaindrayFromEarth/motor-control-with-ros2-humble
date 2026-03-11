@@ -4,7 +4,7 @@ scan_to_scan_filter_chain:
       name: range_filter
       type: laser_filters/LaserScanRangeFilter
       params:
-        use_message_range_limits: true
+        use_message_range_limits: false
         lower_threshold: 0.12
         upper_threshold: 6.0
         lower_replacement_value: .nan

@@ -1,8 +1,10 @@
 #include "single_motor_control/diffbot_system.hpp"
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
+#include "sensor_msgs/msg/imu.hpp"
 
 #include "pluginlib/class_list_macros.hpp"
 #include <rclcpp/rclcpp.hpp>
+#include <tf2/LinearMath/Quaternion.h>
 
 namespace single_motor_control {
 
@@ -32,8 +34,17 @@ hardware_interface::CallbackReturn DiffBotHardware::on_init(const hardware_inter
   return CallbackReturn::SUCCESS;
 }
 
-hardware_interface::CallbackReturn DiffBotHardware::on_configure(const rclcpp_lifecycle::State &) {
+hardware_interface::CallbackReturn DiffBotHardware::on_configure(const rclcpp_lifecycle::State &)
+{
   comms_.connect(device_, baud_, timeout_ms_);
+
+  imu_node_ = std::make_shared<rclcpp::Node>("stm32_imu_bridge");
+  imu_pub_ = imu_node_->create_publisher<sensor_msgs::msg::Imu>("/imu/data", 10);
+
+  exec_ = std::make_shared<rclcpp::executors::SingleThreadedExecutor>();
+  exec_->add_node(imu_node_);
+  exec_thread_ = std::thread([this]() { exec_->spin(); });
+
   return CallbackReturn::SUCCESS;
 }
 
@@ -49,7 +60,18 @@ hardware_interface::CallbackReturn DiffBotHardware::on_activate(const rclcpp_lif
   return CallbackReturn::SUCCESS;
 }
 
-hardware_interface::CallbackReturn DiffBotHardware::on_deactivate(const rclcpp_lifecycle::State &) {
+hardware_interface::CallbackReturn DiffBotHardware::on_deactivate(const rclcpp_lifecycle::State &)
+{
+  comms_.write_line("m 0 0\r\n");
+  comms_.write_line("z\r\n");
+
+  if (exec_) {
+    exec_->cancel();
+  }
+  if (exec_thread_.joinable()) {
+    exec_thread_.join();
+  }
+
   comms_.disconnect();
   return CallbackReturn::SUCCESS;
 }
@@ -79,13 +101,18 @@ hardware_interface::return_type
 DiffBotHardware::read(const rclcpp::Time & time,
                       const rclcpp::Duration & /*period*/)
 {
+  ArduinoComms::StateSample sample;
   comms_.write_line("e\r\n");
 
-  int lt = 0, rt = 0;
-  if (!comms_.read_dual_encoders(lt, rt)) {
-    // no new sample -> keep state, DO NOT compute new velocity
+  if (!comms_.read_state_sample(sample)) {
     return hardware_interface::return_type::OK;
   }
+
+  const int lt = sample.left_ticks;
+  const int rt = sample.right_ticks;
+
+  imu_gz_ = sample.gyro_z;
+  imu_yaw_ = sample.yaw;
 
   // Convert ticks -> radians
   const double lcpr = (left_cpr_  > 1e-9) ? left_cpr_  : 1.0;
@@ -116,6 +143,46 @@ DiffBotHardware::read(const rclcpp::Time & time,
   right_.pos = new_right_pos;
 
   last_ok_time_ = time;
+
+  sensor_msgs::msg::Imu imu_msg;
+  imu_msg.header.stamp = time;
+  imu_msg.header.frame_id = "base_link";
+
+  tf2::Quaternion q;
+  q.setRPY(0.0, 0.0, imu_yaw_);
+
+  imu_msg.orientation.x = q.x();
+  imu_msg.orientation.y = q.y();
+  imu_msg.orientation.z = q.z();
+  imu_msg.orientation.w = q.w();
+
+  imu_msg.angular_velocity.x = 0.0;
+  imu_msg.angular_velocity.y = 0.0;
+  imu_msg.angular_velocity.z = imu_gz_;
+
+  imu_msg.linear_acceleration.x = 0.0;
+  imu_msg.linear_acceleration.y = 0.0;
+  imu_msg.linear_acceleration.z = 0.0;
+
+  imu_msg.orientation_covariance = {
+    1e6, 0.0, 0.0,
+    0.0, 1e6, 0.0,
+    0.0, 0.0, 0.2
+  };
+
+  imu_msg.angular_velocity_covariance = {
+    1e6, 0.0, 0.0,
+    0.0, 1e6, 0.0,
+    0.0, 0.0, 0.02
+  };
+
+  imu_msg.linear_acceleration_covariance = {
+    1e6, 0.0, 0.0,
+    0.0, 1e6, 0.0,
+    0.0, 0.0, 1e6
+  };
+
+  imu_pub_->publish(imu_msg);
 
   return hardware_interface::return_type::OK;
 }

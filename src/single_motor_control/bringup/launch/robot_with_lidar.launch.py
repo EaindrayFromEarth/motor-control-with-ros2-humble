@@ -4,6 +4,7 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node, LifecycleNode
@@ -30,6 +31,14 @@ def generate_launch_description():
         description="Path to YDLidar X3 params file",
     )
 
+    # --- Optional RViz (OFF by default) ---
+    launch_rviz = LaunchConfiguration("launch_rviz")
+    declare_launch_rviz = DeclareLaunchArgument(
+        "launch_rviz",
+        default_value="false",
+        description="Launch RViz2 from this launch file (default: false)",
+    )
+
     # --- Include robot bringup (controllers + robot_state_publisher) ---
     diffbot_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
@@ -50,40 +59,56 @@ def generate_launch_description():
         namespace="/",
     )
 
-    # --- RViz config (Best Effort QoS config you saved) ---
+    # (kept available, but only starts if launch_rviz:=true)
     sm_share = get_package_share_directory("single_motor_control")
     rviz_config_file = os.path.join(sm_share, "rviz", "ydlidar_fixed_qos.rviz")
-
     rviz2_node = Node(
         package="rviz2",
         executable="rviz2",
         name="rviz2",
         arguments=["-d", rviz_config_file],
         output="screen",
+        condition=IfCondition(launch_rviz),
     )
 
     scan_filter = Node(
-        package='laser_filters',
-        executable='scan_to_scan_filter_chain',
-        name='scan_to_scan_filter_chain',
-        output='screen',
-        parameters=[PathJoinSubstitution([
-            FindPackageShare('single_motor_control'),
-            'bringup', 'config', 'scan_filter.yaml'
-        ])],
+        package="laser_filters",
+        executable="scan_to_scan_filter_chain",
+        name="scan_to_scan_filter_chain",
+        output="screen",
+        parameters=[
+            PathJoinSubstitution(
+                [FindPackageShare("single_motor_control"), "config", "scan_filter.yaml"]
+            )
+        ],
         remappings=[
-            ('scan', '/scan'),
-            ('scan_filtered', '/scan_filtered'),
-        ]
+            ("scan", "/scan"),
+            ("scan_filtered", "/scan_filtered"),
+        ],
     )
 
+    ekf_node = Node(
+        package="robot_localization",
+        executable="ekf_node",
+        name="ekf_filter_node",
+        output="screen",
+        parameters=[
+            PathJoinSubstitution(
+                [FindPackageShare("single_motor_control"), "config", "ekf.yaml"]
+            )
+        ],
+    )
 
-    return LaunchDescription([
-        declare_device,
-        declare_baud,
-        declare_params,
-        diffbot_launch,
-        driver_node,
-        rviz2_node,
-        scan_filter
-    ])
+    return LaunchDescription(
+        [
+            declare_device,
+            declare_baud,
+            declare_params,
+            declare_launch_rviz,  # RViz flag
+            diffbot_launch,
+            driver_node,
+            rviz2_node,           # will NOT run unless launch_rviz:=true
+            scan_filter,
+            ekf_node,
+        ]
+    )

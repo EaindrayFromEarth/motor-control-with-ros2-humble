@@ -10,6 +10,7 @@
   <joint name="base_link_joint" type="fixed">
     <parent link="base_footprint"/>
     <child  link="base_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
   </joint>
 
     <!-- LiDAR -->
@@ -17,9 +18,8 @@
 
   <joint name="laser_joint" type="fixed">
     <parent link="base_link"/>
-    <child  link="laser_link"/>
-    <!-- TEMP values: same as your static TF right now -->
-    <origin xyz="0 0 0.02" rpy="0 0 0"/>
+    <child link="laser_link"/>
+    <origin xyz="0.020 0 0.20" rpy="0 0 -0.78540"/>
   </joint>
 
   <link name="left_wheel_link"/>
@@ -47,7 +47,7 @@
       <param name="device">$(arg device)</param>
       <param name="baud_rate">$(arg baud_rate)</param>
       
-      <param name="timeout_ms">10</param>
+      <param name="timeout_ms">20</param>
       <param name="left_enc_counts_per_rev">2474.85</param>
       <param name="right_enc_counts_per_rev">618.90</param>
       <param name="left_wheel_name">left_wheel_joint</param>
