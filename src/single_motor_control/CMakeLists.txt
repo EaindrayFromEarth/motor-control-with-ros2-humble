@@ -29,6 +29,8 @@ ament_target_dependencies(single_motor_hardware
   pluginlib
   sensor_msgs
   tf2
+  controller_interface
+  controller_manager
 )
 target_link_libraries(single_motor_hardware
   serial
@@ -38,7 +40,7 @@ pluginlib_export_plugin_description_file(
   hardware_interface single_motor_control.xml)
 
 install(DIRECTORY hardware/include/
-        DESTINATION include/single_motor_control)
+  DESTINATION include)
 
 install(TARGETS single_motor_hardware
   EXPORT export_single_motor_control

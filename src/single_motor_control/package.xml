@@ -16,12 +16,12 @@
   <depend>tf2</depend>
   <depend>robot_localization</depend>
   <depend>controller_interface</depend>
+  <depend>controller_manager</depend>
 
   <exec_depend>diff_drive_controller</exec_depend>
   <exec_depend>joint_state_broadcaster</exec_depend>
   <exec_depend>velocity_controllers</exec_depend>
   <exec_depend>ros2controlcli</exec_depend>
-  <exec_depend>controller_manager</exec_depend>
   <exec_depend>rviz2</exec_depend>
   <exec_depend>nav_msgs</exec_depend>
 

@@ -71,22 +71,6 @@ def generate_launch_description():
         condition=IfCondition(launch_rviz),
     )
 
-    scan_filter = Node(
-        package="laser_filters",
-        executable="scan_to_scan_filter_chain",
-        name="scan_to_scan_filter_chain",
-        output="screen",
-        parameters=[
-            PathJoinSubstitution(
-                [FindPackageShare("single_motor_control"), "config", "scan_filter.yaml"]
-            )
-        ],
-        remappings=[
-            ("scan", "/scan"),
-            ("scan_filtered", "/scan_filtered"),
-        ],
-    )
-
     ekf_node = Node(
         package="robot_localization",
         executable="ekf_node",
@@ -96,6 +80,9 @@ def generate_launch_description():
             PathJoinSubstitution(
                 [FindPackageShare("single_motor_control"), "config", "ekf.yaml"]
             )
+        ],
+        remappings=[
+            ("odometry/filtered", "/odom"),
         ],
     )
 
@@ -108,7 +95,6 @@ def generate_launch_description():
             diffbot_launch,
             driver_node,
             rviz2_node,           # will NOT run unless launch_rviz:=true
-            # scan_filter,  # temporarily disabled for /scan direct test
             ekf_node,
         ]
     )
