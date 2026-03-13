@@ -108,7 +108,7 @@ def generate_launch_description():
             diffbot_launch,
             driver_node,
             rviz2_node,           # will NOT run unless launch_rviz:=true
-            scan_filter,
+            # scan_filter,  # temporarily disabled for /scan direct test
             ekf_node,
         ]
     )
