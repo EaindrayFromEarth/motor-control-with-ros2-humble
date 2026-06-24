@@ -29,6 +29,9 @@ def generate_launch_description():
     controllers_yaml = PathJoinSubstitution(
         [FindPackageShare(pkg), "config", "diffbot_controllers.yaml"]
     )
+    ekf_yaml = PathJoinSubstitution(
+        [FindPackageShare(pkg), "config", "ekf.yaml"]
+    )
 
     control_node = Node(
         package="controller_manager",
@@ -68,8 +71,20 @@ def generate_launch_description():
         OnProcessExit(target_action=jsb_spawner, on_exit=[diff_spawner])
     )
 
+    ekf_node = Node(
+        package="robot_localization",
+        executable="ekf_node",
+        name="ekf_filter_node",
+        output="screen",
+        parameters=[ekf_yaml],
+        remappings=[
+            ("odometry/filtered", "/odom"),
+        ],
+    )
+
     return LaunchDescription([
         declare_device, declare_baud,
         control_node, robot_state_publisher,
-        jsb_spawner, delay_diff_after_jsb
+        jsb_spawner, delay_diff_after_jsb,
+        ekf_node,
     ])

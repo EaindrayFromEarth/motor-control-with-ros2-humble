@@ -61,6 +61,7 @@ private:
   double cpr_{2688.0};
   double left_cpr_{0.0};
   double right_cpr_{0.0};
+  double max_wheel_vel_{12.3};
   rclcpp::Time last_ok_time_{0, 0, RCL_ROS_TIME};
   bool have_last_ok_{false};
 
@@ -71,8 +72,15 @@ private:
 
   double imu_gz_{0.0};
   double imu_yaw_{0.0};
+  double gyro_bias_ = 0.0;   // running estimate of gyro-z bias (rad/s), removed in read()
 
   Wheel left_, right_;
+
+  // Per-wheel velocity PI state
+  double left_integral_{0.0};
+  double right_integral_{0.0};
+  double left_vel_filt_{0.0};
+  double right_vel_filt_{0.0};
 };
 
 } 

@@ -1,1 +1,0 @@
-/home/ros25/ros2/test2_ws/build/single_motor_control/ament_cmake_environment_hooks/local_setup.zsh

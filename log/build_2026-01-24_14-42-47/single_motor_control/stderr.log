@@ -1,8 +1,0 @@
-[31mCMake Error at ament_cmake_symlink_install/ament_cmake_symlink_install.cmake:204 (message):
-  ament_cmake_symlink_install_programs() can't find
-  '/home/ros25/ros2/test2_ws/src/single_motor_control/scripts/odom_relay.py'
-Call Stack (most recent call first):
-  ament_cmake_symlink_install/ament_cmake_symlink_install.cmake:323 (ament_cmake_symlink_install_programs)
-  cmake_install.cmake:46 (include)
-
-[0m

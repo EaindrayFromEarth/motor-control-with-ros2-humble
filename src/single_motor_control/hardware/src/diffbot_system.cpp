@@ -15,7 +15,7 @@ hardware_interface::CallbackReturn DiffBotHardware::on_init(const hardware_inter
   device_      = info_.hardware_parameters.at("device");
   baud_        = std::stoi(info_.hardware_parameters.at("baud_rate"));
   timeout_ms_  = std::stoi(info_.hardware_parameters.at("timeout_ms"));
-  double cpr_default = 2464.0;  // fallback
+  double cpr_default = 1237.0;
   
   auto it_def = info_.hardware_parameters.find("enc_counts_per_rev");
   if (it_def != info_.hardware_parameters.end()) {
@@ -30,7 +30,12 @@ hardware_interface::CallbackReturn DiffBotHardware::on_init(const hardware_inter
   
   left_.setup (info_.hardware_parameters.at("left_wheel_name"),  left_cpr_);
   right_.setup(info_.hardware_parameters.at("right_wheel_name"), right_cpr_);
-   
+
+  auto it_mv = info_.hardware_parameters.find("max_wheel_vel");
+  if (it_mv != info_.hardware_parameters.end()) {
+    max_wheel_vel_ = std::stod(it_mv->second);
+  }
+
   return CallbackReturn::SUCCESS;
 }
 
@@ -99,7 +104,7 @@ single_motor_control::DiffBotHardware::export_command_interfaces()
 
 hardware_interface::return_type
 DiffBotHardware::read(const rclcpp::Time & time,
-                      const rclcpp::Duration & /*period*/)
+                      const rclcpp::Duration &)
 {
   ArduinoComms::StateSample sample;
   comms_.write_line("e\r\n");
@@ -144,6 +149,19 @@ DiffBotHardware::read(const rclcpp::Time & time,
 
   last_ok_time_ = time;
 
+  // --- Gyro-Z bias compensation (kills slow heading drift at rest) ---
+  // When both wheels are still, the true yaw rate is zero, so whatever the gyro
+  // reports is bias+noise. Track it with a slow average and subtract it; a small
+  // symmetric deadband then pins the at-rest published rate to exactly 0.
+  const bool stationary = (std::abs(left_.vel) < 0.10) && (std::abs(right_.vel) < 0.10);
+  if (stationary) {
+    constexpr double bias_alpha = 0.02;   // ~1 s time constant at the 50 Hz read rate
+    gyro_bias_ += bias_alpha * (imu_gz_ - gyro_bias_);
+  }
+  double gz_corrected = imu_gz_ - gyro_bias_;
+  if (std::abs(gz_corrected) < 0.010) gz_corrected = 0.0;
+  // -------------------------------------------------------------------
+
   sensor_msgs::msg::Imu imu_msg;
   imu_msg.header.stamp = time;
   imu_msg.header.frame_id = "base_link";
@@ -158,7 +176,7 @@ DiffBotHardware::read(const rclcpp::Time & time,
 
   imu_msg.angular_velocity.x = 0.0;
   imu_msg.angular_velocity.y = 0.0;
-  imu_msg.angular_velocity.z = imu_gz_;
+  imu_msg.angular_velocity.z = gz_corrected;
 
   imu_msg.linear_acceleration.x = 0.0;
   imu_msg.linear_acceleration.y = 0.0;
@@ -187,22 +205,93 @@ DiffBotHardware::read(const rclcpp::Time & time,
   return hardware_interface::return_type::OK;
 }
 
-hardware_interface::return_type DiffBotHardware::write(const rclcpp::Time &, const rclcpp::Duration &) {
+hardware_interface::return_type DiffBotHardware::write(const rclcpp::Time &, const rclcpp::Duration & period) {
 
-  static int counter = 0;
-  if (++counter % 25 == 0) {   // 50 Hz / 25 = 2 Hz
-    RCLCPP_INFO(
-      rclcpp::get_logger("DiffBotHardware"),
-      "CMD left=%.3f right=%.3f",
-      left_.cmd, right_.cmd
-    );
+  const double scale = (max_wheel_vel_ > 1e-9) ? max_wheel_vel_ : 1.0;
+
+  if (std::abs(left_.cmd) < 1e-4 && std::abs(right_.cmd) < 1e-4) {
+    left_integral_  = 0.0;   // gyro integral
+    right_vel_filt_ = 0.0;   // filtered gz
+    comms_.set_motor_values(0.0f, 0.0f);
+    return hardware_interface::return_type::OK;
   }
 
-  comms_.set_motor_values(
-    static_cast<float>(left_.cmd),
-    static_cast<float>(right_.cmd)
-  );
+  double dt = period.seconds();
+  if (dt <= 0.0 || dt > 0.5) dt = 0.02;
 
+  const double ff_L = std::clamp(left_.cmd / scale, -1.0, 1.0);
+  const double ff_R = std::clamp(right_.cmd / scale, -1.0, 1.0);
+
+  const double DB = 0.80;
+  auto comp = [&](double f) -> double {
+    if (std::abs(f) < 1e-4) return 0.0;
+    return std::copysign(DB + (1.0 - DB) * std::abs(f), f);
+  };
+
+  double cl = comp(ff_L);
+  double cr = comp(ff_R);
+
+  // Direction tracking: reset gyro integral on direction change to avoid carryover.
+  // Skip gyro PI entirely during rotations (wheels in opposite directions).
+  static bool last_forward = true;
+  const bool is_forward  = (ff_L >= 0.0);
+  const bool is_rotation = (ff_L > 1e-4 && ff_R < -1e-4) || (ff_L < -1e-4 && ff_R > 1e-4);
+  if (is_forward != last_forward) {
+    left_integral_  = 0.0;
+    right_vel_filt_ = 0.0;
+    last_forward = is_forward;
+  }
+  if (is_rotation) {
+    left_integral_  = 0.0;
+    right_vel_filt_ = 0.0;
+  }
+
+  if (is_forward && !is_rotation) {
+    // FORWARD: gyro PI correction.
+    // ω = (v_R - v_L) / L → ω > 0 = CCW (left turn) = imu_gz_ > 0.
+    // gz > 0 (turning left): speed up left (+cl), slow right (-cr).
+    // right_vel_filt_ = filtered gyro state (alpha=0.08 → τ≈0.25s at 50Hz).
+    // left_integral_ = gyro error integral.
+    // constexpr double alpha_g = 0.15;
+    // right_vel_filt_ = alpha_g * imu_gz_ + (1.0 - alpha_g) * right_vel_filt_;
+
+    // target_gz: expected yaw rate from commanded wheel velocity difference.
+    // ω = (v_R - v_L) / L = (right.cmd - left.cmd) * R / L
+    // constexpr double L_OVER_RL = 0.4547 / 0.0325;  // calibrated wheel_separation / radius
+    // const double target_gz = (right_.cmd - left_.cmd) / L_OVER_RL;
+    // const double gz_err    = right_vel_filt_ - target_gz;
+
+    // constexpr double Kp_g  = 1.0;
+    // constexpr double Ki_g  = 0.5;
+    // constexpr double I_LIM = 0.40;
+    // left_integral_ = std::clamp(left_integral_ + gz_err * dt, -I_LIM, I_LIM);
+
+    // const double gz_corr = std::clamp(Kp_g * gz_err + Ki_g * left_integral_, -0.40, 0.40);
+    // cl = std::clamp(cl + gz_corr, -1.0, 1.0);
+    // cr = std::clamp(cr - gz_corr, -1.0, 1.0);
+
+    static int counter_f = 0;
+    if (++counter_f % 25 == 0) {
+      RCLCPP_INFO(
+        rclcpp::get_logger("DiffBotHardware"),
+        "FWD pass-through cl=%.3f cr=%.3f gz=%.3f",
+        cl, cr, imu_gz_);
+    }
+  } else if (!is_rotation) {
+    // BACKWARD (straight): gyro has bias offset during reverse — use static LEFT_SCALE instead.
+    // LEFT motor is naturally faster backward too; reduce it by 4% to balance.
+    constexpr double LEFT_SCALE_BWD = 1.0;
+    cl *= LEFT_SCALE_BWD;
+
+    static int counter_b = 0;
+    if (++counter_b % 25 == 0) {
+      RCLCPP_INFO(rclcpp::get_logger("DiffBotHardware"),
+        "BWD  cl=%.3f cr=%.3f", cl, cr);
+    }
+  }
+  // else: rotation — use comp() outputs directly, no correction
+
+  comms_.set_motor_values(static_cast<float>(cl), static_cast<float>(cr));
   return hardware_interface::return_type::OK;
 }
 

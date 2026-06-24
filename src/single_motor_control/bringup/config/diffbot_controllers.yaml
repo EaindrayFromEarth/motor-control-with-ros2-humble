@@ -19,11 +19,11 @@ diffbot_base_controller:
     left_wheel_names:  ["left_wheel_joint"]
     right_wheel_names: ["right_wheel_joint"]
 
-    wheel_separation: 0.395
-    wheel_radius: 0.0325
+    wheel_separation: 0.425
+    wheel_radius: 0.0330 
     wheel_separation_multiplier: 1.0
     left_wheel_radius_multiplier: 1.0
-    right_wheel_radius_multiplier: 1.012
+    right_wheel_radius_multiplier: 1.0
     
 
     use_stamped_vel: false
@@ -34,15 +34,18 @@ diffbot_base_controller:
     odom_frame_id: odom
     enable_odom_tf: false
 
+    pose_covariance_diagonal: [0.001, 0.001, 1.0e6, 1.0e6, 1.0e6, 0.05]
+    twist_covariance_diagonal: [0.001, 1.0e6, 1.0e6, 1.0e6, 1.0e6, 0.5]
+
     linear:
       x:
         has_velocity_limits: true
         max_velocity: 0.45       # m/s
         has_acceleration_limits: true
-        max_acceleration: 0.3    # m/s^2
+        max_acceleration: 5.0    # m/s^2
     angular:
       z:
         has_velocity_limits: true
         max_velocity: 2.0        # rad/s
         has_acceleration_limits: true
-        max_acceleration: 1.0     # rad/s^2
+        max_acceleration: 1.0    # rad/s^2

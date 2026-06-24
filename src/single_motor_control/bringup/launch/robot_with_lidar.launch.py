@@ -23,12 +23,15 @@ def generate_launch_description():
     declare_baud = DeclareLaunchArgument("baud_rate", default_value="115200")
 
     # --- Arg (LiDAR params) ---
-    params_file = LaunchConfiguration("params_file")
+    # Use a distinct name so it cannot be shadowed by the nav2 "params_file" arg
+    # declared in any parent launch file (which defaults to nav2_params.yaml and
+    # has no baudrate entry, causing the driver to fall back to its 230400 default).
+    lidar_params_file = LaunchConfiguration("lidar_params_file")
     yd_share = get_package_share_directory("ydlidar_ros2_driver")
     declare_params = DeclareLaunchArgument(
-        "params_file",
-        default_value=os.path.join(yd_share, "params", "X3.yaml"),
-        description="Path to YDLidar X3 params file",
+        "lidar_params_file",
+        default_value=os.path.join(yd_share, "params", "S2.yaml"),
+        description="Path to YDLidar S2 params file",
     )
 
     # --- Optional RViz (OFF by default) ---
@@ -55,7 +58,7 @@ def generate_launch_description():
         name="ydlidar_ros2_driver_node",
         output="screen",
         emulate_tty=True,
-        parameters=[params_file],
+        parameters=[lidar_params_file],
         namespace="/",
     )
 
@@ -71,21 +74,6 @@ def generate_launch_description():
         condition=IfCondition(launch_rviz),
     )
 
-    ekf_node = Node(
-        package="robot_localization",
-        executable="ekf_node",
-        name="ekf_filter_node",
-        output="screen",
-        parameters=[
-            PathJoinSubstitution(
-                [FindPackageShare("single_motor_control"), "config", "ekf.yaml"]
-            )
-        ],
-        remappings=[
-            ("odometry/filtered", "/odom"),
-        ],
-    )
-
     return LaunchDescription(
         [
             declare_device,
@@ -95,6 +83,5 @@ def generate_launch_description():
             diffbot_launch,
             driver_node,
             rviz2_node,           # will NOT run unless launch_rviz:=true
-            ekf_node,
         ]
     )

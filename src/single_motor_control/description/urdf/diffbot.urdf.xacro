@@ -19,7 +19,7 @@
   <joint name="laser_joint" type="fixed">
     <parent link="base_link"/>
     <child link="laser_link"/>
-    <origin xyz="0.020 0 0.20" rpy="0 0 -0.78540"/>
+    <origin xyz="0 0 0.14" rpy="0 0 0"/>
   </joint>
 
   <link name="left_wheel_link"/>
@@ -48,10 +48,11 @@
       <param name="baud_rate">$(arg baud_rate)</param>
       
       <param name="timeout_ms">20</param>
-      <param name="left_enc_counts_per_rev">2474.85</param>
-      <param name="right_enc_counts_per_rev">618.90</param>
+      <param name="left_enc_counts_per_rev">2478.7</param>
+      <param name="right_enc_counts_per_rev">2474.3</param>
       <param name="left_wheel_name">left_wheel_joint</param>
       <param name="right_wheel_name">right_wheel_joint</param>
+      <param name="max_wheel_vel">12.3</param>
     </hardware>
 
     <joint name="left_wheel_joint">

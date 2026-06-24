@@ -1,1 +1,0 @@
-/home/ros25/ros2/test2_ws/src/ydlidar_ros2_driver/launch/ydlidar_launch.py
