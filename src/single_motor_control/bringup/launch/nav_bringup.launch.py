@@ -1,7 +1,7 @@
 import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import IncludeLaunchDescription, DeclareLaunchArgument, TimerAction
+from launch.actions import IncludeLaunchDescription, DeclareLaunchArgument, TimerAction, ExecuteProcess
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.substitutions import FindPackageShare
@@ -29,7 +29,7 @@ def generate_launch_description():
             PathJoinSubstitution([FindPackageShare("single_motor_control"),
                                   "launch", "robot_with_lidar.launch.py"])
         ),
-        launch_arguments={"launch_rviz": "true"}.items(),
+        launch_arguments={"launch_rviz": "false"}.items(),
     )
 
     # 2) Localization (map_server + amcl)
@@ -63,4 +63,11 @@ def generate_launch_description():
         robot,
         TimerAction(period=12.0, actions=[localization]),
         TimerAction(period=18.0, actions=[navigation]),
+        TimerAction(period=22.0, actions=[
+            ExecuteProcess(
+                cmd=['python3', '/home/ros25/ros2/test2_ws/patrol.py',
+                     '--waypoints', '/home/ros25/ros2/test2_ws/waypoints.yaml'],
+                output='screen',
+            )
+        ]),
     ])
