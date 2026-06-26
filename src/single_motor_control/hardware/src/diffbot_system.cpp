@@ -222,14 +222,15 @@ hardware_interface::return_type DiffBotHardware::write(const rclcpp::Time &, con
   const double ff_L = std::clamp(left_.cmd / scale, -1.0, 1.0);
   const double ff_R = std::clamp(right_.cmd / scale, -1.0, 1.0);
 
-  const double DB = 0.80;
-  auto comp = [&](double f) -> double {
-    if (std::abs(f) < 1e-4) return 0.0;
-    return std::copysign(DB + (1.0 - DB) * std::abs(f), f);
-  };
-
-  double cl = comp(ff_L);
-  double cr = comp(ff_R);
+  const double DB  = 0.80;
+  const double mag = std::max(std::abs(ff_L), std::abs(ff_R));
+  double cl, cr;
+  if (mag < 1e-4) { cl = cr = 0.0; }
+  else {
+    const double k = (DB + (1.0 - DB) * mag) / mag;
+    cl = std::clamp(ff_L * k, -1.0, 1.0);
+    cr = std::clamp(ff_R * k, -1.0, 1.0);
+  }
 
   // Direction tracking: reset gyro integral on direction change to avoid carryover.
   // Skip gyro PI entirely during rotations (wheels in opposite directions).
