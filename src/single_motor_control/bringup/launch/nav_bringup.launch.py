@@ -16,7 +16,7 @@ def generate_launch_description():
 
     declare_map = DeclareLaunchArgument(
         "map",
-        default_value="/home/ros25/ros2/test2_ws/maps/room3.yaml",
+        default_value="/home/ros25/ros2/test2_ws/maps/explored_room.yaml",
     )
     declare_params = DeclareLaunchArgument(
         "params_file",

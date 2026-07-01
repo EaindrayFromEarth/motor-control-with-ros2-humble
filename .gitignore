@@ -1,5 +1,17 @@
-
-# VS Code C/C++ index
+# VS Code
 .vscode/browse.vc.db*
 .vscode/browse.*.db*
 .vscode/
+
+# ROS2 build artifacts
+build/
+install/
+log/
+*.pyc
+__pycache__/
+.venv/
+
+# Third-party packages — cloned into src/ but tracked in their own repos.
+# Local patches (e.g. explore.cpp blacklist radius) are documented in-source.
+src/m-explore-ros2/
+src/ydlidar_ros2_driver/

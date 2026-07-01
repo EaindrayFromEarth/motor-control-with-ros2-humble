@@ -1,0 +1,8 @@
+start:   {x: 0.0, y: 0.0, yaw: 0.0}
+laps: 0          # 0 = loop forever
+retries: 1
+waypoints:
+  - {x:  0.00, y:  0.00, yaw: 0.00}   # WP1 home/start
+  - {x:  2.35, y:  0.24, yaw: -1.57}  # WP2 far right
+  - {x:  1.65, y: -0.66, yaw:  3.14}  # WP3 right lower
+  - {x:  0.90, y: -0.66, yaw:  3.14}  # WP4 lower middle
