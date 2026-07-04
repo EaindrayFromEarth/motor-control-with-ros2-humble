@@ -54,6 +54,9 @@ bt_navigator:
     bt_loop_duration: 10
     default_server_timeout: 20
     wait_for_service_timeout: 1000
+    # Custom BT: stock replanning tree WITHOUT Spin/BackUp recoveries —
+    # blind recovery motions in tight passages caused wall strikes.
+    default_nav_to_pose_bt_xml: "/home/ros25/ros2/test2_ws/install/single_motor_control/share/single_motor_control/config/nav_to_pose_no_spin.xml"
     # 'default_nav_through_poses_bt_xml' and 'default_nav_to_pose_bt_xml' are use defaults:
     # nav2_bt_navigator/navigate_to_pose_w_replanning_and_recovery.xml
     # nav2_bt_navigator/navigate_through_poses_w_replanning_and_recovery.xml
@@ -174,8 +177,17 @@ controller_server:
       trans_stopped_velocity: 0.25
       short_circuit_trajectory_evaluation: True
       stateful: True
-      critics: ["RotateToGoal", "Oscillation", "BaseObstacle", "GoalAlign", "PathAlign", "PathDist", "GoalDist"]
-      BaseObstacle.scale: 0.02
+      # BaseObstacle -> ObstacleFootprint (2026-07-04, after 2nd wall contact):
+      # BaseObstacle validates only the robot CENTER cell, so a 0.44 m-wide
+      # robot could hold a legal centerline through a ~0.65 m mouth while its
+      # physical corner clipped the wall edge. ObstacleFootprint checks the
+      # full footprint at every trajectory pose — corner-through-wall becomes
+      # invalid, and a genuinely-fitting centered footprint in a narrow gap
+      # becomes legal (center-cell inscribed checks over-refused those).
+      critics: ["RotateToGoal", "Oscillation", "ObstacleFootprint", "GoalAlign", "PathAlign", "PathDist", "GoalDist"]
+      # 0.02 -> 0.5: strong preference for low-cost (centered) trajectories,
+      # so DWB hugs the middle of gaps instead of merely not-colliding.
+      ObstacleFootprint.scale: 0.5
       PathAlign.scale: 32.0
       PathAlign.forward_point_distance: 0.1
       GoalAlign.scale: 24.0
@@ -198,26 +210,64 @@ local_costmap:
       width: 3
       height: 3
       resolution: 0.05
-      robot_radius: 0.26
+      # 0.23 = circumscribed radius of the 0.425 m wheel track + ~2 cm margin.
+      # Was 0.26: with 2x0.26 = 0.52 m hard-blocked around every lethal cell,
+      # the corridor mouth east of the room sealed shut and NavFn returned
+      # zero-length paths (run 2026-07-04 13:19). Do not pad this value —
+      # every extra cm closes 2 cm of passage width.
+      robot_radius: 0.23
+      # Extra 3 cm on the footprint DWB's ObstacleFootprint critic validates
+      # (execution margin: the deadband drivetrain can't track fine arcs, so
+      # the physical path wanders cm off the validated one — corner contact
+      # at the mouth, 2026-07-04 evening). Local costmap only: padding the
+      # global one would re-trigger Smac's start-in-lethal refusals.
+      footprint_padding: 0.03
       # plugins: ["voxel_layer", "inflation_layer"]
       plugins: ["obstacle_layer", "inflation_layer"]
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 3.0
-        inflation_radius: 0.55
+        # 0.55 -> 0.35: soft-cost skirt only (inscribed band comes from
+        # robot_radius). 0.55 filled narrow passages with near-lethal cost
+        # so DWB refused to enter them.
+        inflation_radius: 0.35
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: true
-        observation_sources: scan
-        scan:
+        # TWO-SOURCE DESIGN (2026-07-04, after wall-contact incident):
+        # scan_raw   — RAW scan, close range only. Marks EVERYTHING within
+        #              0.8 m (grazing walls included: collision safety) and
+        #              is the ONLY source allowed to clear — raw rays always
+        #              stop at real surfaces, so clearing can never tunnel
+        #              through a wall.
+        # scan_filtered — shadow-filtered scan for 0.7-2.0 m marking, so
+        #              grazing-incidence phantoms don't seal corridor mouths
+        #              seen from a distance. clearing MUST stay false: the
+        #              filter deletes near-parallel REAL walls, and clearing
+        #              rays through those deletions erased a real wall and
+        #              let the robot drive into it.
+        observation_sources: scan_raw scan_filtered
+        scan_raw:
           topic: "/scan"
           data_type: "LaserScan"
           clearing: true
           marking: true
           raytrace_max_range: 3.0
           raytrace_min_range: 0.0
-          obstacle_max_range: 2.5
+          # 0.8 -> 0.5: raw grazing smear was re-sealing the corridor mouth
+          # while the robot loitered beside it. 0.5 m still covers DWB's
+          # ~0.45 m trajectory horizon for collision truth.
+          obstacle_max_range: 0.5
           obstacle_min_range: 0.12
+        scan_filtered:
+          topic: "/scan_filtered"
+          data_type: "LaserScan"
+          clearing: false
+          marking: true
+          raytrace_max_range: 3.0
+          raytrace_min_range: 0.0
+          obstacle_max_range: 2.0
+          obstacle_min_range: 0.45
       static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
         map_subscribe_transient_local: True
@@ -231,32 +281,49 @@ global_costmap:
       global_frame: map
       robot_base_frame: "base_footprint"
       use_sim_time: false
-      robot_radius: 0.26
+      # See local_costmap note: 0.23 = real circumscribed radius; was 0.26.
+      robot_radius: 0.23
       resolution: 0.05
       track_unknown_space: true
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
-        observation_sources: scan
-        scan:
+        # Same two-source design as local_costmap — see comments there.
+        # Raw close-range marking is the collision guarantee; filtered
+        # mid-range marking keeps corridor mouths phantom-free; ONLY raw
+        # rays may clear (filtered clearing tunnels through walls the
+        # shadow filter deleted — caused the 2026-07-04 wall contact).
+        observation_sources: scan_raw scan_filtered
+        scan_raw:
           topic: "/scan"
           max_obstacle_height: 2.0
           clearing: True
           marking: True
           data_type: "LaserScan"
-          raytrace_max_range: 3.0
-          raytrace_min_range: 0.0
-          obstacle_max_range: 2.5
-          obstacle_min_range: 0.12
+          raytrace_max_range: 6.0
           raytrace_min_range: 0.12
+          # 0.8 -> 0.5, see local_costmap note.
+          obstacle_max_range: 0.5
+          obstacle_min_range: 0.12
+        scan_filtered:
+          topic: "/scan_filtered"
+          max_obstacle_height: 2.0
+          clearing: False
+          marking: True
+          data_type: "LaserScan"
+          raytrace_max_range: 6.0
+          raytrace_min_range: 0.12
+          obstacle_max_range: 2.0
+          obstacle_min_range: 0.45
       static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
         map_subscribe_transient_local: True
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 3.0
-        inflation_radius: 0.55
+        # 0.55 -> 0.35, same reasoning as local_costmap.
+        inflation_radius: 0.35
       always_send_full_costmap: True
 
 map_server:
@@ -279,11 +346,39 @@ planner_server:
     expected_planner_frequency: 20.0
     use_sim_time: false
     planner_plugins: ["GridBased"]
+    # NavFn REPLACED by Smac 2D (2026-07-04). NavFn repeatedly died with
+    # "Failed to create a plan from potential when a legal potential was
+    # found" at the narrow-passage mouth: its potential field reached the
+    # goal but the gradient-descent path extraction failed in the tight
+    # high-cost channel (long-standing navfn defect). The aborts then
+    # blacklisted the passage (1.0 m radius) and exploration sealed early.
+    # Smac 2D is a proper A* on the same costmap without that failure mode.
+    # Plugin name stays "GridBased" so bt_navigator needs no change.
     GridBased:
-      plugin: "nav2_navfn_planner/NavfnPlanner"
+      plugin: "nav2_smac_planner/SmacPlanner2D"
       tolerance: 0.5
-      use_astar: false
-      allow_unknown: true
+      # true -> false (2026-07-04): with true, Smac routed THROUGH unknown
+      # regions (RViz showed a path looping through unseen space around a
+      # wall end). In this cluttered room "unknown" is usually furniture the
+      # lidar cannot see at its scan plane, so unknown must be untraversable.
+      # Exploration still works: explore clamps its goals to the last
+      # known-free cell along the ray, so the robot advances by nibbling at
+      # the frontier edge through observed space only.
+      allow_unknown: false
+      downsample_costmap: false
+      downsampling_factor: 1
+      max_iterations: 1000000
+      max_on_approach_iterations: 1000
+      max_planning_time: 2.0
+      # Keep cost aversion mild so the planner is willing to thread the
+      # inflation-lined channel instead of detouring or failing.
+      cost_travel_multiplier: 1.3
+      use_final_approach_orientation: false
+      smoother:
+        max_iterations: 1000
+        w_smooth: 0.3
+        w_data: 0.2
+        tolerance: 1.0e-10
 
 smoother_server:
   ros__parameters:

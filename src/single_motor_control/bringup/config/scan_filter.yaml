@@ -9,3 +9,18 @@ scan_to_scan_filter_chain:
         upper_threshold: 6.0
         lower_replacement_value: .nan
         upper_replacement_value: .nan
+    # Shadow/veiling filter: drops returns whose incidence angle vs the
+    # neighboring beams is near-grazing (< 10 deg or > 170 deg). These are
+    # exactly the smeared phantom points a corridor produces when viewed
+    # from outside — they were being marked lethal by the costmap obstacle
+    # layers and sealed the pathway mouth (run 2026-07-04 18:20: only a
+    # 0.2-0.3 m gap survived between grazing marks and the far wall).
+    # Costmaps consume /scan_filtered; Cartographer stays on raw /scan.
+    filter2:
+      name: shadow_filter
+      type: laser_filters/ScanShadowsFilter
+      params:
+        min_angle: 10.0
+        max_angle: 170.0
+        neighbors: 2
+        window: 1

@@ -1,0 +1,610 @@
+diff --git a/explore/include/explore/costmap_client.h b/explore/include/explore/costmap_client.h
+index 42b065e..c144edb 100644
+--- a/explore/include/explore/costmap_client.h
++++ b/explore/include/explore/costmap_client.h
+@@ -38,8 +38,8 @@
+ #ifndef COSTMAP_CLIENT_
+ #define COSTMAP_CLIENT_
+ 
+-#include <tf2_ros/buffer.hpp>
+-#include <tf2_ros/transform_listener.hpp>
++#include <tf2_ros/buffer.h>
++#include <tf2_ros/transform_listener.h>
+ 
+ #include <geometry_msgs/msg/pose.hpp>
+ #include <geometry_msgs/msg/pose_stamped.hpp>
+diff --git a/explore/include/explore/explore.h b/explore/include/explore/explore.h
+index 8799783..77f9e0c 100644
+--- a/explore/include/explore/explore.h
++++ b/explore/include/explore/explore.h
+@@ -41,7 +41,7 @@
+ #include <explore/costmap_client.h>
+ #include <explore/frontier_search.h>
+ #include <geometry_msgs/msg/pose_stamped.hpp>
+-#include <tf2_ros/transform_listener.hpp>
++#include <tf2_ros/transform_listener.h>
+ 
+ #include <chrono>
+ #include <cmath>
+@@ -97,6 +97,7 @@ private:
+       const std::vector<frontier_exploration::Frontier>& frontiers);
+ 
+   bool goalOnBlacklist(const geometry_msgs::msg::Point& goal);
++  bool frontierOnBlacklist(const frontier_exploration::Frontier& f);
+ 
+   NavigationGoalHandle::SharedPtr navigation_goal_handle_;
+   // void
+@@ -140,12 +141,20 @@ private:
+   double planner_frequency_;
+   double potential_scale_, orientation_scale_, gain_scale_;
+   double progress_timeout_;
++  double min_goal_distance_;
+   bool visualize_;
+   bool return_to_init_;
+   std::string robot_base_frame_;
+   bool resuming_ = false;
+   bool goal_active_{false};
+   rclcpp_action::GoalUUID active_goal_id_;
++  int consecutive_wait_count_ = 0;
++  geometry_msgs::msg::Point last_succeeded_goal_;
++  int repeat_success_count_ = 0;
++  geometry_msgs::msg::Point last_goal_send_pose_;
++  std::vector<geometry_msgs::msg::Point> failed_targets_;
++  geometry_msgs::msg::Point last_progress_pose_;
++  std::vector<geometry_msgs::msg::Point> exhausted_frontiers_;
+ };
+ }  // namespace explore
+ 
+diff --git a/explore/src/explore.cpp b/explore/src/explore.cpp
+index d72fb18..74d7235 100644
+--- a/explore/src/explore.cpp
++++ b/explore/src/explore.cpp
+@@ -46,7 +46,14 @@ inline static bool same_point(const geometry_msgs::msg::Point& one,
+   double dx = one.x - two.x;
+   double dy = one.y - two.y;
+   double dist = sqrt(dx * dx + dy * dy);
+-  return dist < 0.01;
++  // LOCAL PATCH: 0.01 -> 0.15. Frontier centroids (and projected near-goals)
++  // jitter 1-3 cm per map update. With a 1 cm tolerance every replan tick
++  // counted as a "new goal", which (a) reset last_progress_ so
++  // progress_timeout could never fire while hovering at an unreachable
++  // frontier, and (b) preempted Nav2 every 3 s so the robot kept restarting
++  // its approach. 0.15 m treats jitter as the same goal; genuine frontier
++  // movement (robot advancing along a corridor) still exceeds it.
++  return dist < 0.15;
+ }
+ 
+ namespace explore
+@@ -70,6 +77,7 @@ Explore::Explore()
+   this->declare_parameter<float>("gain_scale", 1.0);
+   this->declare_parameter<float>("min_frontier_size", 0.5);
+   this->declare_parameter<bool>("return_to_init", false);
++  this->declare_parameter<double>("min_goal_distance", 0.25);
+ 
+   this->get_parameter("planner_frequency", planner_frequency_);
+   this->get_parameter("progress_timeout", timeout);
+@@ -79,6 +87,7 @@ Explore::Explore()
+   this->get_parameter("gain_scale", gain_scale_);
+   this->get_parameter("min_frontier_size", min_frontier_size);
+   this->get_parameter("return_to_init", return_to_init_);
++  this->get_parameter("min_goal_distance", min_goal_distance_);
+   this->get_parameter("robot_base_frame", robot_base_frame_);
+ 
+   progress_timeout_ = timeout;
+@@ -251,13 +260,13 @@ void Explore::makePlan()
+     visualizeFrontiers(frontiers);
+   }
+ 
+-  // find non blacklisted frontier
+-  auto frontier =
+-      std::find_if_not(frontiers.begin(), frontiers.end(),
+-                       [this](const frontier_exploration::Frontier& f) {
+-                         return goalOnBlacklist(f.centroid);
+-                       });
+-  if (frontier == frontiers.end()) {
++  // stop only when every frontier is blacklisted (truly exhausted)
++  bool all_blacklisted = std::all_of(
++      frontiers.begin(), frontiers.end(),
++      [this](const frontier_exploration::Frontier& f) {
++        return frontierOnBlacklist(f);
++      });
++  if (all_blacklisted) {
+     RCLCPP_WARN(logger_, "All frontiers traversed/tried out, stopping.");
+     auto status_msg = explore_lite_msgs::msg::ExploreStatus();
+     status_msg.status = explore_lite_msgs::msg::ExploreStatus::EXPLORATION_COMPLETE;
+@@ -265,8 +274,233 @@ void Explore::makePlan()
+     stop(true);
+     return;
+   }
++
++  // skip frontiers within min_goal_distance — they land inside xy_goal_tolerance
++  // and Nav2 reports instant success without any motor output (lidar blind-spot artifact)
++  // LOCAL PATCH (rev 2): the blind-ring test must use min_distance (nearest
++  // frontier CELL), never the centroid. On a fresh map from a stationary
++  // robot the whole unknown boundary encircles it as ONE cluster whose
++  // centroid degenerates to ~the robot's own position (0.118 m, run
++  // 2026-07-04 17:55) — a centroid test then classifies the entire world
++  // boundary as a blind-spot artifact and completes with 68% unknown. The
++  // true ring's nearest cell is under the robot; a real frontier's nearest
++  // cell is at least a robot-length away.
++  // rev 5.2: the ring test needs BOTH close AND small. A room-spanning
++  // boundary frontier can have a nearest cell right beside the robot (a
++  // shadow edge), which alone re-triggered the false "all frontiers are the
++  // blind ring" completion (run 2026-07-04 19:33, nearest 0.212 m while 90%
++  // of the room was unmapped). The true blind ring is ~15-30 cells; anything
++  // bigger gets pursued — the degenerate-success/retarget machinery handles
++  // aiming at its reachable parts.
++  constexpr std::uint32_t kRingMaxCells = 40;
++  auto frontier =
++      std::find_if_not(frontiers.begin(), frontiers.end(),
++                       [this](const frontier_exploration::Frontier& f) {
++                         if (frontierOnBlacklist(f)) return true;
++                         return f.min_distance < min_goal_distance_ &&
++                                f.size < kRingMaxCells;
++                       });
++  if (frontier == frontiers.end()) {
++    // Separate the two opposite cases — conflating them hides whether this is
++    // "done" (all close) or "stuck" (distant frontier blacklisted = nav failed).
++    int n_blacklisted = 0, n_close = 0;
++    double nearest_close = std::numeric_limits<double>::max();
++    double nearest_blacklisted = std::numeric_limits<double>::max();
++    for (const auto& f : frontiers) {
++      double d = f.min_distance;  // nearest-cell distance, same metric as skip
++      if (frontierOnBlacklist(f)) {
++        n_blacklisted++;
++        nearest_blacklisted = std::min(nearest_blacklisted, d);
++      } else {
++        n_close++;
++        nearest_close = std::min(nearest_close, d);
++      }
++    }
++
++    if (n_blacklisted > 0) {
++      // Unreachable area: nav failed, frontier blacklisted.
++      // all_blacklisted check above guarantees n_close >= 1 here, so let the
++      // patience counter run on the close frontiers — don't reset it.
++      RCLCPP_WARN(logger_,
++                  "%d blacklisted frontier(s) (nearest %.2fm, unreachable) — "
++                  "continuing patience counter on %d close frontier(s).",
++                  n_blacklisted, nearest_blacklisted, n_close);
++    }
++
++    // Patience counter: close frontiers only (blind-spot artifacts near robot).
++    constexpr int kMaxWaitTicks = 15;  // 15 × ~3s = ~45s
++    consecutive_wait_count_++;
++    if (consecutive_wait_count_ >= kMaxWaitTicks) {
++      RCLCPP_WARN(logger_,
++                  "All reachable frontiers within %.2fm (nearest %.3fm, "
++                  "%d close + %d blacklisted) for %d ticks — exploration complete.",
++                  min_goal_distance_, nearest_close, n_close, n_blacklisted,
++                  consecutive_wait_count_);
++      auto status_msg = explore_lite_msgs::msg::ExploreStatus();
++      status_msg.status = explore_lite_msgs::msg::ExploreStatus::EXPLORATION_COMPLETE;
++      status_pub_->publish(status_msg);
++      stop(true);
++      return;
++    }
++    RCLCPP_INFO(logger_,
++                "All reachable frontiers within %.2fm (nearest %.3fm, "
++                "%d close + %d blacklisted), (%d/%d) waiting",
++                min_goal_distance_, nearest_close, n_close, n_blacklisted,
++                consecutive_wait_count_, kMaxWaitTicks);
++    return;
++  }
++  consecutive_wait_count_ = 0;
+   geometry_msgs::msg::Point target_position = frontier->centroid;
+ 
++  // LOCAL PATCH (rev 2): if the selected frontier's centroid is degenerate
++  // (encircling boundary → centroid lands on the robot), aim at its nearest
++  // cell instead — that is a real direction toward unknown space. The
++  // overshoot below then pushes the goal far enough to force motion.
++  {
++    double cdx = target_position.x - pose.position.x;
++    double cdy = target_position.y - pose.position.y;
++    if (std::hypot(cdx, cdy) < min_goal_distance_) {
++      target_position = frontier->middle;
++    }
++  }
++
++  // LOCAL PATCH (rev 3): avoid target points that previously produced a
++  // zero-motion "success" (unplannable spots). If the chosen target sits
++  // near a known-bad point, retarget the frontier CELL farthest from all
++  // bad points — on a large frontier that swings the goal to a different,
++  // usually open, direction.
++  if (!failed_targets_.empty() && !frontier->points.empty()) {
++    auto dist_to_nearest_failed = [this](const geometry_msgs::msg::Point& p) {
++      double dmin = std::numeric_limits<double>::max();
++      for (const auto& q : failed_targets_) {
++        dmin = std::min(dmin, std::hypot(p.x - q.x, p.y - q.y));
++      }
++      return dmin;
++    };
++    if (dist_to_nearest_failed(target_position) < 0.35) {
++      double best = -1.0;
++      for (const auto& p : frontier->points) {
++        double d = dist_to_nearest_failed(p);
++        if (d > best) {
++          best = d;
++          target_position = p;
++        }
++      }
++      if (best < 0.35) {
++        // rev 5.4: every point on this frontier sits beside an
++        // already-failed target — there is nothing fresh left to aim at.
++        // Retire the whole frontier explicitly (the coverage blacklist
++        // deliberately spares big frontiers, so without this the selector
++        // re-picked it forever) and skip this tick.
++        exhausted_frontiers_.push_back(frontier->centroid);
++        RCLCPP_WARN(logger_,
++                    "Frontier at (%.3f,%.3f) exhausted — every approach "
++                    "failed; retiring it.",
++                    frontier->centroid.x, frontier->centroid.y);
++        return;
++      }
++      RCLCPP_INFO(logger_,
++                  "Previous target degenerate — retargeting frontier at "
++                  "(%.3f, %.3f)",
++                  target_position.x, target_position.y);
++    }
++  }
++
++  // LOCAL PATCH: near-frontier approach overshoot.
++  // A frontier centroid inside Nav2's xy_goal_tolerance (0.25) lets the goal
++  // "succeed" with zero robot displacement, so the frontier never gets
++  // observed and explore livelocks resending it (12 Hz burst, run of
++  // 2026-07-04 12:49). Raising min_goal_distance above the tolerance just
++  // hides REAL shadows parked 0.25-0.35 m away and seals the map early
++  // (premature "exploration complete", run of 2026-07-04 13:05). Instead:
++  // project any near goal kMinApproach out along the robot→frontier ray.
++  // Nav2 then has to displace the robot toward/through the frontier, the
++  // lidar sweeps it, and instant-success becomes impossible for any pursued
++  // frontier. NavFn's tolerance (0.5) absorbs projected goals that land in
++  // walls or unknown space. If the shadow is truly unobservable (e.g. under
++  // furniture), the robot ends up on top of it, the residue falls inside
++  // min_goal_distance, and the patience counter finishes the run correctly.
++  {
++    double adx = target_position.x - pose.position.x;
++    double ady = target_position.y - pose.position.y;
++    double adist = std::hypot(adx, ady);
++    constexpr double kMinApproach = 0.50;  // > xy_goal_tolerance + ~1 robot radius
++    if (adist > 1e-6 && adist < kMinApproach) {
++      target_position.x = pose.position.x + adx / adist * kMinApproach;
++      target_position.y = pose.position.y + ady / adist * kMinApproach;
++      RCLCPP_INFO(logger_,
++                  "Near frontier (%.2fm) — projecting goal to (%.3f, %.3f)",
++                  adist, target_position.x, target_position.y);
++    }
++  }
++
++  // LOCAL PATCH (rev 5): never send a goal into UNSEEN or occupied space.
++  // Nav2 now runs allow_unknown:false (unknown == furniture the lidar can't
++  // see in this room), so a goal inside unknown would simply be rejected.
++  // Walk the target back along the robot→target ray to the last cell that
++  // is KNOWN and free-ish. Exploration then advances by nibbling at the
++  // frontier edge through observed space; the lidar keeps pushing the
++  // boundary out ahead of the robot. Values are from the raw-map cost
++  // translation: free ≤ ~115, walls ≥ ~230, unknown 255 — threshold 150
++  // accepts free/uncertain, rejects walls and unknown.
++  {
++    nav2_costmap_2d::Costmap2D* cm = costmap_client_.getCostmap();
++    constexpr unsigned char kKnownFreeMax = 150;
++    // rev 5.1: the goal cell being known-free is not enough — the FIRST
++    // free cell along the ray sits at the frontier boundary, i.e. inside
++    // Nav2's inflation ring, so paths ended poking into the pink/cyan band
++    // and goals dithered on the boundary (run 2026-07-04 19:08). A goal
++    // must also be STANDABLE: no wall-ish cell (>=200) within a
++    // robot-radius ring (0.25 m). Unknown in the ring is fine — goals sit
++    // beside frontiers by design; only walls force a further pull-back.
++    auto standable = [cm](double wx, double wy) {
++      unsigned int mx, my;
++      if (!cm->worldToMap(wx, wy, mx, my)) return false;
++      if (cm->getCost(mx, my) > kKnownFreeMax) return false;
++      // rev 5.3: 0.25/200 was too strict — inside a ~0.65 m corridor whose
++      // walls are grazing-smeared (carto values 25-70 → costs 60-180), NO
++      // cell passed, so every clamped goal collapsed to the same mouth-edge
++      // cell and instant-succeeded forever (run 2026-07-04 20:10). 0.18 m +
++      // wall>=220 accepts the corridor centerline; actual safety lives in
++      // DWB's padded footprint validation, not in goal placement.
++      constexpr double kClear = 0.18;
++      constexpr unsigned char kWallish = 220;  // 255 = unknown, allowed
++      for (int k = 0; k < 12; ++k) {
++        double a = k * (2.0 * M_PI / 12.0);
++        unsigned int rx, ry;
++        if (cm->worldToMap(wx + kClear * std::cos(a),
++                           wy + kClear * std::sin(a), rx, ry)) {
++          unsigned char c = cm->getCost(rx, ry);
++          if (c >= kWallish && c != 255) return false;
++        }
++      }
++      return true;
++    };
++    double gx = target_position.x, gy = target_position.y;
++    double bdx = pose.position.x - gx, bdy = pose.position.y - gy;
++    double blen = std::hypot(bdx, bdy);
++    if (blen > 1e-6) {
++      double ux = bdx / blen, uy = bdy / blen;
++      double walked = 0.0;
++      while (walked < blen - 0.05) {
++        if (standable(gx, gy)) {
++          break;
++        }
++        gx += ux * 0.05;
++        gy += uy * 0.05;
++        walked += 0.05;
++      }
++      if (walked > 0.0) {
++        RCLCPP_INFO(logger_,
++                    "Goal in unseen/occupied space — pulled back %.2f m to "
++                    "(%.3f, %.3f)",
++                    walked, gx, gy);
++        target_position.x = gx;
++        target_position.y = gy;
++      }
++    }
++  }
++
+   // time out if we are not making any progress
+   bool same_goal = same_point(prev_goal_, target_position);
+ 
+@@ -276,13 +510,43 @@ void Explore::makePlan()
+     last_progress_ = this->now();
+     prev_distance_ = frontier->min_distance;
+   }
+-  // black list if we've made no progress for a long time
+-  if (goal_active_ &&
+-      (this->now() - last_progress_ >
++  // LOCAL PATCH (rev 4): robot displacement IS progress. The original
++  // metric (frontier min_distance shrinking) inverts on an encircling
++  // boundary: successful exploration makes the frontier RECEDE, which read
++  // as "no progress" and blacklisted the world boundary after exactly
++  // progress_timeout seconds of good driving (run 2026-07-04 18:16).
++  {
++    double pdx = pose.position.x - last_progress_pose_.x;
++    double pdy = pose.position.y - last_progress_pose_.y;
++    if (std::hypot(pdx, pdy) > 0.25) {
++      last_progress_ = this->now();
++      last_progress_pose_ = pose.position;
++    }
++  }
++  // black list if we've made no progress for a long time.
++  // rev 5.3: no longer gated on goal_active_ — degenerate instant-successes
++  // leave no goal active, so the mouth-edge livelock (select → clamp →
++  // instant success → retarget → same cell) ran forever without ever
++  // tripping this. Now 15 s with no robot displacement and no new goal
++  // region blacklists regardless of goal state.
++  if ((this->now() - last_progress_ >
+        tf2::durationFromSec(progress_timeout_)) &&
+       !resuming_) {
+     frontier_blacklist_.push_back(target_position);
+-    RCLCPP_DEBUG(logger_, "Adding current goal to black list");
++    failed_targets_.push_back(target_position);
++    if (failed_targets_.size() > 10) {
++      failed_targets_.erase(failed_targets_.begin());
++    }
++    // rev 5.4: RESET the progress clock before recursing. Without this the
++    // branch re-fired on every recursive makePlan (a big frontier survives
++    // coverage blacklisting, so the same stale clock tripped again) — a
++    // ~25 Hz runaway that flooded the log and grew the blacklist unbounded
++    // (run 2026-07-04 19:38). Now it fires at most once per timeout period.
++    last_progress_ = this->now();
++    last_progress_pose_ = pose.position;
++    RCLCPP_WARN(logger_,
++                "No progress for %.0f s — blacklisting target (%.3f,%.3f)",
++                progress_timeout_, target_position.x, target_position.y);
+     makePlan();
+     return;
+   }
+@@ -294,10 +558,16 @@ void Explore::makePlan()
+ 
+   // we don't need to do anything if we still pursuing the same goal
+   if (same_goal && goal_active_) {
++    RCLCPP_INFO(logger_, "same goal (%.3f,%.3f) still active, skipping",
++                target_position.x, target_position.y);
+     return;
+   }
+ 
+-  RCLCPP_DEBUG(logger_, "Sending goal to move base nav2");
++  RCLCPP_INFO(logger_, "Sending goal to move base nav2: (%.3f, %.3f)",
++              target_position.x, target_position.y);
++  // Where the robot stood when this goal went out — reachedGoal compares
++  // against this to detect zero-motion "successes".
++  last_goal_send_pose_ = pose.position;
+ 
+   // send goal to move_base if we have something new to pursue
+   auto goal = nav2_msgs::action::NavigateToPose::Goal();
+@@ -317,7 +587,7 @@ void Explore::makePlan()
+           goal_active_ = false;
+         } else {
+           active_goal_id_ = goal_handle->get_goal_id();
+-          RCLCPP_DEBUG(logger_, "Goal ACCEPTED, uuid: %s",
++          RCLCPP_INFO(logger_, "Goal ACCEPTED, uuid: %s",
+             rclcpp_action::to_string(active_goal_id_).c_str());
+         }
+       };
+@@ -356,9 +626,51 @@ void Explore::returnToInitialPose()
+       };
+   move_base_client_->async_send_goal(goal, send_goal_options);
+ }
++// LOCAL PATCH (rev 4): a frontier is blacklisted only when ≥80% of its
++// CELLS are covered by blacklist entries. Testing the centroid alone let a
++// single 1.0 m blacklist entry kill the room-sized encircling boundary
++// (whose centroid degenerates to ~the robot) — run 2026-07-04 18:16 ended
++// with "All frontiers traversed" 15 s after starting. Small frontiers
++// (unreachable clusters, occluded slivers) are fully covered by one entry,
++// so the original blacklist semantics are preserved for them.
++bool Explore::frontierOnBlacklist(const frontier_exploration::Frontier& f)
++{
++  // rev 5.4: frontiers explicitly retired as exhausted (every approach
++  // point already failed) are blacklisted regardless of size — this is the
++  // deliberate kill switch that coverage-based blacklisting (below) does
++  // not provide for large frontiers.
++  for (const auto& e : exhausted_frontiers_) {
++    if (std::hypot(f.centroid.x - e.x, f.centroid.y - e.y) < 0.5) {
++      return true;
++    }
++  }
++  if (frontier_blacklist_.empty()) {
++    return false;
++  }
++  if (f.points.empty()) {
++    return goalOnBlacklist(f.centroid);
++  }
++  size_t covered = 0;
++  for (const auto& p : f.points) {
++    if (goalOnBlacklist(p)) {
++      covered++;
++    }
++  }
++  return covered * 5 >= f.points.size() * 4;
++}
++
+ bool Explore::goalOnBlacklist(const geometry_msgs::msg::Point& goal)
+ {
+-  constexpr static size_t tolerace = 5;
++  // LOCAL PATCH: widened from 5 to 20 cells (0.25 m → 1.0 m).
++  // The default 0.25 m radius is smaller than the frontier cluster spread in
++  // room3's walled-off upper region (~1 m wide), so aborted goals were being
++  // re-selected with slightly-shifted centroids each map update, burning one
++  // 30 s progress_timeout per centroid instead of abandoning the region.
++  // 20 cells × 0.05 m = 1.0 m collapses the whole cluster into one blacklist
++  // entry after the first failure.
++  // NOTE: this is a patch to the cloned m-explore-ros2 source tree — it will
++  // be lost if the repository is re-cloned. Re-apply if that happens.
++  constexpr static size_t tolerace = 20;
+   nav2_costmap_2d::Costmap2D* costmap2d = costmap_client_.getCostmap();
+ 
+   // check if a goal is on the blacklist for goals that we're pursuing
+@@ -382,11 +694,60 @@ void Explore::reachedGoal(const NavigationGoalHandle::WrappedResult& result,
+ 
+   goal_active_ = false;
+   switch (result.code) {
+-    case rclcpp_action::ResultCode::SUCCEEDED:
++    case rclcpp_action::ResultCode::SUCCEEDED: {
+       RCLCPP_DEBUG(logger_, "Goal was successful");
++      // LOCAL PATCH (rev 3): a SUCCEEDED result only counts if the robot
++      // actually moved. When the target is unplannable (inscribed band,
++      // unknown pocket), Smac truncates via its tolerance to a near-zero
++      // path and Nav2 reports success in ~80 ms with zero motion — run
++      // 2026-07-04 18:09 racked up 3 fake "visits" in 240 ms and
++      // blacklisted the only frontier one second after starting. Zero-motion
++      // successes are recorded as bad TARGET POINTS (not frontier failures):
++      // the next makePlan tick retargets a different part of the frontier,
++      // and the progress clock is deliberately NOT reset so progress_timeout
++      // stays armed as the last resort.
++      {
++        geometry_msgs::msg::Pose cur = costmap_client_.getRobotPose();
++        double mdx = cur.position.x - last_goal_send_pose_.x;
++        double mdy = cur.position.y - last_goal_send_pose_.y;
++        double moved = std::hypot(mdx, mdy);
++        if (moved < 0.15) {
++          RCLCPP_WARN(logger_,
++                      "Goal (%.3f,%.3f) 'succeeded' with only %.2f m of "
++                      "motion — degenerate path, avoiding this target point.",
++                      frontier_goal.x, frontier_goal.y, moved);
++          failed_targets_.push_back(frontier_goal);
++          if (failed_targets_.size() > 10) {
++            failed_targets_.erase(failed_targets_.begin());
++          }
++          return;  // no immediate replan: the 3 s timer paces the retry
++        }
++      }
+       last_progress_ = this->now();
+       prev_distance_ = 0;
++      // LOCAL PATCH: reach-but-never-clears detection. A frontier whose
++      // unknown cells are occluded (sliver behind an obstacle edge) can be
++      // navigated *next to* successfully forever without ever being observed
++      // — success resets the progress clock, only ABORTED blacklists, so
++      // explore re-picks it every tick as the nearest frontier (livelock,
++      // run 2026-07-04 17:42). If we "reach" goals clustered within 0.35 m
++      // three times and the frontier still exists, it is unobservable from
++      // any pose Nav2 will park at: blacklist it and move on.
++      double sdx = frontier_goal.x - last_succeeded_goal_.x;
++      double sdy = frontier_goal.y - last_succeeded_goal_.y;
++      repeat_success_count_ =
++          (std::hypot(sdx, sdy) < 0.35) ? repeat_success_count_ + 1 : 1;
++      last_succeeded_goal_ = frontier_goal;
++      if (repeat_success_count_ >= 3) {
++        RCLCPP_WARN(logger_,
++                    "Goal (%.3f,%.3f) reached %d times but its frontier never "
++                    "cleared — occluded, blacklisting.",
++                    frontier_goal.x, frontier_goal.y, repeat_success_count_);
++        frontier_blacklist_.push_back(frontier_goal);
++        repeat_success_count_ = 0;
++      }
+       break;
++    }
+     case rclcpp_action::ResultCode::ABORTED:
+ #ifdef NAV2_RESULT_HAS_ERROR_CODE
+       if (result.result && result.result->error_code != 0) {
+@@ -399,7 +760,8 @@ void Explore::reachedGoal(const NavigationGoalHandle::WrappedResult& result,
+       }
+ #else
+       // Humble: no error_code field, blacklist unconditionally on abort
+-      RCLCPP_DEBUG(logger_, "Goal aborted — blacklisting frontier");
++      RCLCPP_WARN(logger_, "Goal aborted — blacklisting frontier (%.3f,%.3f)",
++                  frontier_goal.x, frontier_goal.y);
+       frontier_blacklist_.push_back(frontier_goal);
+ #endif
+       // If it was aborted probably because we've found another frontier goal,
+diff --git a/explore/src/frontier_search.cpp b/explore/src/frontier_search.cpp
+index 6085fd8..ef90c57 100644
+--- a/explore/src/frontier_search.cpp
++++ b/explore/src/frontier_search.cpp
+@@ -9,6 +9,7 @@
+ namespace frontier_exploration
+ {
+ using nav2_costmap_2d::FREE_SPACE;
++using nav2_costmap_2d::INSCRIBED_INFLATED_OBSTACLE;
+ using nav2_costmap_2d::LETHAL_OBSTACLE;
+ using nav2_costmap_2d::NO_INFORMATION;
+ 
+@@ -50,15 +51,11 @@ FrontierSearch::searchFrom(geometry_msgs::msg::Point position)
+   // initialize breadth first search
+   std::queue<unsigned int> bfs;
+ 
+-  // find closest clear cell to start search
+-  unsigned int clear, pos = costmap_->getIndex(mx, my);
+-  if (nearestCell(clear, pos, FREE_SPACE, *costmap_)) {
+-    bfs.push(clear);
+-  } else {
+-    bfs.push(pos);
+-    RCLCPP_WARN(logger_, "[FrontierSearch] Could not find nearby clear cell to start search");
+-  }
+-  visited_flag[bfs.front()] = true;
++  // Seed BFS from robot's grid cell. nearestCell(FREE_SPACE) always fails on
++  // Cartographer's probabilistic map (free cells are ~68, never exact 0).
++  unsigned int pos = costmap_->getIndex(mx, my);
++  bfs.push(pos);
++  visited_flag[pos] = true;
+ 
+   while (!bfs.empty()) {
+     unsigned int idx = bfs.front();
+@@ -66,9 +63,11 @@ FrontierSearch::searchFrom(geometry_msgs::msg::Point position)
+ 
+     // iterate over 4-connected neighbourhood
+     for (unsigned nbr : nhood4(idx, *costmap_)) {
+-      // add to queue all free, unvisited cells, use descending search in case
+-      // initialized on non-free cell
+-      if (map_[nbr] <= map_[idx] && !visited_flag[nbr]) {
++      // Cartographer probabilistic map: free cells translate to ~68, uncertain
++      // near-wall cells to 105-157. Descending search (<=map_[idx]) would stall
++      // at value-68 cells and never reach value-105 cells, blocking traversal.
++      // Use threshold instead: traverse all non-obstacle, non-unknown cells.
++      if (map_[nbr] < INSCRIBED_INFLATED_OBSTACLE && !visited_flag[nbr]) {
+         visited_flag[nbr] = true;
+         bfs.push(nbr);
+         // check if cell is new frontier cell (unvisited, NO_INFORMATION, free
+@@ -179,9 +178,11 @@ bool FrontierSearch::isNewFrontierCell(unsigned int idx,
+   }
+ 
+   // frontier cells should have at least one cell in 4-connected neighbourhood
+-  // that is free
++  // that is free. Use < INSCRIBED_INFLATED_OBSTACLE to handle probabilistic
++  // maps (Cartographer translates its ~27 occupancy value to costmap ~68,
++  // never producing exact FREE_SPACE=0 unless the cell is absolutely clear).
+   for (unsigned int nbr : nhood4(idx, *costmap_)) {
+-    if (map_[nbr] == FREE_SPACE) {
++    if (map_[nbr] < INSCRIBED_INFLATED_OBSTACLE) {
+       return true;
+     }
+   }

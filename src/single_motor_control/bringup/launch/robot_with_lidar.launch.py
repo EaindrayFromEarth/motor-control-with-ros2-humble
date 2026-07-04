@@ -62,6 +62,20 @@ def generate_launch_description():
         namespace="/",
     )
 
+    # /scan -> /scan_filtered: range clip + shadow (grazing-incidence) filter.
+    # The Nav2 costmap obstacle layers consume /scan_filtered so corridor
+    # mouths aren't sealed by grazing-angle phantom marks; Cartographer and
+    # RViz keep consuming the raw /scan.
+    scan_filter_node = Node(
+        package="laser_filters",
+        executable="scan_to_scan_filter_chain",
+        name="scan_to_scan_filter_chain",
+        output="screen",
+        parameters=[PathJoinSubstitution([FindPackageShare("single_motor_control"),
+                                          "config", "scan_filter.yaml"])],
+        remappings=[("scan", "/scan"), ("scan_filtered", "/scan_filtered")],
+    )
+
     # (kept available, but only starts if launch_rviz:=true)
     sm_share = get_package_share_directory("single_motor_control")
     rviz_config_file = os.path.join(sm_share, "rviz", "ydlidar_fixed_qos.rviz")
@@ -82,6 +96,7 @@ def generate_launch_description():
             declare_launch_rviz,  # RViz flag
             diffbot_launch,
             driver_node,
+            scan_filter_node,
             rviz2_node,           # will NOT run unless launch_rviz:=true
         ]
     )
