@@ -24,17 +24,31 @@ def generate_launch_description():
     )
     map_pbstream = LaunchConfiguration("map_pbstream")
 
+    # The rendered occupancy grid of the SAME map, for Nav2's static layer
+    # and RViz. Client decision 2026-07-04: localization mode runs NO
+    # cartographer_occupancy_grid_node — the visible map must be truly
+    # frozen, so it comes from map_server instead. (Save both files together
+    # at the end of a mapping run: /write_state for the pbstream,
+    # map_saver_cli for the yaml/pgm.)
+    declare_map_yaml = DeclareLaunchArgument(
+        "map_yaml",
+        default_value="/home/ros25/ros2/test2_ws/maps/carto_final.yaml",
+        description="Rendered .yaml/.pgm of the same map, served by map_server",
+    )
+    map_yaml = LaunchConfiguration("map_yaml")
+
     # Fail FAST and READABLY if the pbstream doesn't exist. Without this,
     # cartographer_node SIGABRTs on the missing file, then Nav2 collapses
     # minutes later with cryptic errors while the rest of the stack zombies
     # on (observed 2026-07-04 21:24 with a literal '/path/to/other.pbstream').
     def check_pbstream(context):
-        path = map_pbstream.perform(context)
-        if not os.path.isfile(path):
-            raise RuntimeError(
-                f"map_pbstream '{path}' does not exist — pass a real "
-                f".pbstream (e.g. /home/ros25/ros2/test2_ws/maps/"
-                f"carto_final.pbstream) or omit the argument for the default.")
+        for arg, cfg in (("map_pbstream", map_pbstream), ("map_yaml", map_yaml)):
+            path = cfg.perform(context)
+            if not os.path.isfile(path):
+                raise RuntimeError(
+                    f"{arg} '{path}' does not exist — pass a real file "
+                    f"(defaults live in /home/ros25/ros2/test2_ws/maps/) or "
+                    f"omit the argument for the default.")
         return []
 
     # ── t=0  Robot hardware + lidar + EKF ────────────────────────────────────
@@ -52,10 +66,10 @@ def generate_launch_description():
     # REPLACES map_server + amcl entirely: loads the frozen pose graph and
     # publishes map→odom by scan-matching against it (EKF keeps
     # odom→base_footprint, same TF contract as every other mode).
-    # The occupancy grid node renders the frozen submaps to /map so Nav2's
-    # global costmap static_layer and RViz work unchanged.
     # NOTE: start the robot at/near the mapping run's start pose — the new
     # trajectory begins at the frozen map's origin.
+    # No occupancy grid node in this mode (client decision): Cartographer
+    # here provides ONLY the map→odom transform. /map comes from map_server.
     carto_localization = Node(
         package="cartographer_ros",
         executable="cartographer_node",
@@ -68,13 +82,22 @@ def generate_launch_description():
             "-load_state_filename", map_pbstream,
         ],
     )
-    occupancy_grid = Node(
-        package="cartographer_ros",
-        executable="cartographer_occupancy_grid_node",
-        name="cartographer_occupancy_grid_node",
+    # Static /map from the rendered snapshot — byte-identical every second
+    # of the run, unlike the occupancy grid node's live re-render.
+    map_server = Node(
+        package="nav2_map_server",
+        executable="map_server",
+        name="map_server",
         output="screen",
-        parameters=[{"use_sim_time": False}],
-        arguments=["-resolution", "0.05", "-publish_period_sec", "1.0"],
+        parameters=[{"use_sim_time": False, "yaml_filename": map_yaml}],
+    )
+    map_lifecycle = Node(
+        package="nav2_lifecycle_manager",
+        executable="lifecycle_manager",
+        name="lifecycle_manager_map",
+        output="screen",
+        parameters=[{"use_sim_time": False, "autostart": True,
+                     "node_names": ["map_server"]}],
     )
 
     # ── t≈22s  Nav2 navigation ───────────────────────────────────────────────
@@ -105,9 +128,11 @@ def generate_launch_description():
     #   python3 /home/ros25/ros2/test2_ws/patrol.py
     return LaunchDescription([
         declare_pbstream,
+        declare_map_yaml,
         OpaqueFunction(function=check_pbstream),
         robot,
-        TimerAction(period=12.0, actions=[carto_localization, occupancy_grid]),
+        TimerAction(period=12.0, actions=[carto_localization, map_server,
+                                          map_lifecycle]),
         TimerAction(period=22.0, actions=[navigation]),
         rviz,
     ])

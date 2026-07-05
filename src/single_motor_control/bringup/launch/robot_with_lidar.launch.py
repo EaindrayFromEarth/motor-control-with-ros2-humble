@@ -1,14 +1,37 @@
 #!/usr/bin/env python3
 import os
+import subprocess
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription,
+                            OpaqueFunction)
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node, LifecycleNode
 from launch_ros.substitutions import FindPackageShare
+
+
+def _single_instance_guard(context):
+    # The robot admits exactly ONE bringup at a time: a second launch
+    # corrupts the lidar serial stream (checksum errors), fights the active
+    # controller_manager, and can crash Cartographer — three runs were lost
+    # to this on 2026-07-04. Also enforces the client rule that Cartographer
+    # mapping and localization modes are mutually exclusive (both bringups
+    # include this file).
+    pattern = ("ros2_control_node --ros-args"
+               "|ydlidar_ros2_driver_node --ros"
+               "|cartographer_node -configuration")
+    result = subprocess.run(["pgrep", "-f", pattern],
+                            capture_output=True, text=True)
+    if result.stdout.strip():
+        raise RuntimeError(
+            "Another robot bringup is already running (PIDs: "
+            + ", ".join(result.stdout.split())
+            + "). Stop it first (Ctrl-C in its terminal) — only one launch "
+              "may own the robot at a time.")
+    return []
 
 
 def generate_launch_description():
@@ -90,6 +113,7 @@ def generate_launch_description():
 
     return LaunchDescription(
         [
+            OpaqueFunction(function=_single_instance_guard),
             declare_device,
             declare_baud,
             declare_params,
